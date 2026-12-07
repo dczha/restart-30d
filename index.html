@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="30天重启" />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>30天重启 · 财务止血与健康打卡</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --surface: #f8fafc;
+      --fg: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --border-soft: #eef2f6;
+      --primary: #10b981;
+      --primary-fg: #ffffff;
+      --primary-soft: rgba(16, 185, 129, 0.12);
+      --primary-border: rgba(16, 185, 129, 0.35);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.12);
+      --success-border: rgba(5, 150, 105, 0.32);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.13);
+      --warning-border: rgba(217, 119, 6, 0.34);
+      --error: #dc2626;
+      --error-soft: rgba(220, 38, 38, 0.11);
+      --error-border: rgba(220, 38, 38, 0.3);
+      --chart-1: #0ea5e9;
+      --chart-2: #6366f1;
+      --chart-3: #f59e0b;
+      --chart-4: #64748b;
+      --chart-5: #14b8a6;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f14;
+        --card: #131922;
+        --surface: #1a222e;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --border: #263142;
+        --border-soft: #1f2937;
+        --primary: #10b981;
+        --primary-fg: #052e1f;
+        --primary-soft: rgba(16, 185, 129, 0.16);
+        --primary-border: rgba(16, 185, 129, 0.4);
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.14);
+        --success-border: rgba(52, 211, 153, 0.35);
+        --warning: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.14);
+        --warning-border: rgba(251, 191, 36, 0.35);
+        --error: #f87171;
+        --error-soft: rgba(248, 113, 113, 0.14);
+        --error-border: rgba(248, 113, 113, 0.35);
+        --chart-1: #38bdf8;
+        --chart-2: #818cf8;
+        --chart-3: #fbbf24;
+        --chart-4: #94a3b8;
+        --chart-5: #2dd4bf;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      .app { padding: 24px 20px 40px; }
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: var(--shadow);
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .sync-dot.ok { background: var(--success); }
+    .sync-dot.syncing { background: var(--chart-1); }
+    .sync-dot.warn { background: var(--warning); }
+    .sync-dot.err { background: var(--error); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 6px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .b-muted   { background: var(--surface); color: var(--muted); }
+    .b-primary { background: var(--primary-soft); color: var(--primary); }
+    .b-success { background: var(--success-soft); color: var(--success); }
+    .b-warning { background: var(--warning-soft); color: var(--warning); }
+    .b-error   { background: var(--error-soft); color: var(--error); }
+
+    /* Desktop Tabs */
+    .desktop-tabs {
+      display: none;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 768px) {
+      .desktop-tabs { display: flex; }
+    }
+    .dtab {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dtab.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+
+    /* Mobile Bottom Tab Bar (iPhone native feel) */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      .bottom-nav { display: none; }
+    }
+    .bnav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .bnav-btn .ico { font-size: 18px; line-height: 1.1; }
+    .bnav-btn.active { color: var(--primary); }
+
+    /* Layout Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 840px) {
+      .grid-2.ratio-7-5 { grid-template-columns: 7fr 5fr; }
+      .grid-2.ratio-5-7 { grid-template-columns: 5fr 7fr; }
+      .grid-2.ratio-6-6 { grid-template-columns: 1fr 1fr; }
+    }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .divider { border-top: 1px solid var(--border-soft); padding-top: 12px; margin-top: 12px; }
+
+    .sec-title { margin: 0; font-size: 15px; font-weight: 700; }
+    .sec-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    /* Buttons & Inputs */
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .btn-success {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: var(--success-border);
+    }
+    .btn-danger {
+      color: var(--error);
+      border-color: var(--error-border);
+      background: var(--error-soft);
+    }
+    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    input[type="text"], input[type="number"], input[type="password"], select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea { resize: vertical; }
+    .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* Habit Items */
+    .habit-item {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface);
+      color: var(--fg);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .habit-item.done {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+    }
+    .chk {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .habit-item.done .chk, .bucket-card.done .chk, .ms-item.done .chk {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    /* Quick Expense Form */
+    .exp-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .exp-form-grid .span-2 { grid-column: span 2; }
+    @media (min-width: 600px) {
+      .exp-form-grid { grid-template-columns: 105px 115px 1fr 82px; }
+      .exp-form-grid .span-2 { grid-column: auto; }
+    }
+
+    /* Heatmap */
+    .heatmap {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .day-cell {
+      position: relative;
+      padding: 6px 2px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface);
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .day-cell.lv1 { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning); }
+    .day-cell.lv2 { background: var(--success-soft); border-color: var(--success-border); color: var(--success); font-weight: 600; }
+    .day-cell.lv3 { background: var(--success); border-color: var(--success); color: #fff; font-weight: 700; }
+    .day-cell.sel { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .day-cell .dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    /* Buckets */
+    .bucket-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 640px) { .bucket-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 900px) { .bucket-grid { grid-template-columns: repeat(3, 1fr); } }
+    .bucket-card {
+      text-align: left;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface);
+      color: var(--fg);
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      cursor: pointer;
+    }
+    .bucket-card.done {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+    }
+
+    /* Sliders */
+    .slider-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); margin: 4px 0; }
+
+    /* Expense list item */
+    .exp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+    }
+
+    /* Modal & Lock Screen */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .hidden { display: none !important; }
+
+    /* PIN Pad */
+    .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 18px 0; }
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--primary);
+      background: transparent;
+    }
+    .pin-dot.filled { background: var(--primary); }
+    .pin-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-width: 240px;
+      margin: 0 auto;
+    }
+    .pin-key {
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 20px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 80;
+      background: var(--fg);
+      color: var(--card);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+    @media (min-width: 768px) {
+      .toast { bottom: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- PIN Lock Screen -->
+  <div id="lockScreen" class="overlay hidden">
+    <div class="modal" style="text-align:center;">
+      <div style="font-size:28px;margin-bottom:6px;">🔒</div>
+      <h2 style="margin:0;font-size:17px;">30天重启 · 私人看板</h2>
+      <p id="lockHint" class="sec-sub" style="margin-top:4px;">请输入 4 位隐私解锁码</p>
+      <div class="pin-dots" id="pinDots">
+        <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+      </div>
+      <div class="pin-pad" id="pinPad"></div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync & Privacy Settings Modal -->
+  <div id="syncModal" class="overlay hidden">
+    <div class="modal stack">
+      <div class="row">
+        <div>
+          <h2 class="sec-title">☁️ 私人云同步 & 隐私锁</h2>
+          <p class="sec-sub">数据加密存储在你自己的 GitHub 私有 Gist，别人完全不可见</p>
+        </div>
+        <button type="button" id="closeSyncModal" class="btn btn-sm">关闭</button>
+      </div>
+
+      <!-- Sync Status Box -->
+      <div style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border-soft);font-size:12px;">
+        <div class="row">
+          <span style="color:var(--muted);">当前状态</span>
+          <strong id="modalSyncStatus">未配置云同步（仅存本机）</strong>
+        </div>
+        <div class="row" style="margin-top:4px;">
+          <span style="color:var(--muted);">最近同步</span>
+          <span id="modalSyncTime" class="num" style="color:var(--muted);">—</span>
+        </div>
+      </div>
+
+      <!-- GitHub Token Setup -->
+      <div class="stack-sm">
+        <label style="font-size:12px;font-weight:600;">GitHub Personal Access Token（仅需勾选 <code class="num">gist</code> 权限）</label>
+        <input id="ghTokenInput" type="password" placeholder="粘贴 ghp_...（仅保存在你的手机/电脑本地）" autocomplete="off" />
+        <label style="font-size:12px;color:var(--muted);">私有 Gist ID（留空会自动创建或自动找回你账号里的云存档）</label>
+        <input id="ghGistInput" type="text" placeholder="自动识别，无需手动填写" autocomplete="off" />
+        <div class="row" style="margin-top:4px;">
+          <button type="button" id="btnConnectGist" class="btn btn-primary" style="flex:1;">一键连接 / 自动找回云存档</button>
+        </div>
+        <div class="row">
+          <button type="button" id="btnPullCloud" class="btn" style="flex:1;">↓ 从云端拉取</button>
+          <button type="button" id="btnPushCloud" class="btn" style="flex:1;">↑ 立即推送云端</button>
+        </div>
+      </div>
+
+      <!-- 4-digit PIN Lock -->
+      <div class="divider stack-sm">
+        <div class="row">
+          <strong style="font-size:13px;">🔒 4 位数字隐私锁（防别人点开手机看到）</strong>
+          <span id="pinStateBadge" class="badge b-muted">未开启</span>
+        </div>
+        <div class="row">
+          <input id="pinNewInput" type="password" inputmode="numeric" maxlength="4" placeholder="输入 4 位数字" style="flex:1;" />
+          <button type="button" id="btnSavePin" class="btn btn-primary">开启/修改</button>
+          <button type="button" id="btnClearPin" class="btn">关闭锁</button>
+        </div>
+      </div>
+
+      <!-- Local Backup -->
+      <div class="divider stack-sm">
+        <strong style="font-size:13px;">本地备份与恢复</strong>
+        <div class="row">
+          <button type="button" id="btnExport" class="btn" style="flex:1;">导出 JSON</button>
+          <label class="btn" style="flex:1;cursor:pointer;">
+            导入 JSON
+            <input id="inputImport" type="file" accept=".json" class="hidden" />
+          </label>
+          <button type="button" id="btnReset" class="btn btn-danger">重置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>30天重启</h1>
+        <div class="sub">春节前攒 ¥6,000 旅游 + ¥3,000 安全垫 · 控血糖抗炎</div>
+      </div>
+      <button type="button" id="openSyncBtn" class="sync-pill">
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncText">配置云同步</span>
+      </button>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-head">
+          <span id="kpiWeekLabel">第1周余额</span>
+          <span id="kpiWeekBadge" class="badge b-success">健康</span>
+        </div>
+        <div id="kpiWeekLeft" class="kpi-val">¥1,050</div>
+        <div class="bar-track"><div id="kpiWeekBar" class="bar-fill" style="width:0%;background:var(--success);"></div></div>
+        <div id="kpiWeekSub" class="kpi-sub">已花 ¥0 / ¥1,050</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-head">
+          <span>春节旅游专户</span>
+          <span id="kpiCushionTag" class="num">垫底 ¥0</span>
+        </div>
+        <div id="kpiTravel" class="kpi-val">¥0</div>
+        <div class="bar-track"><div id="kpiTravelBar" class="bar-fill" style="width:0%;background:var(--primary);"></div></div>
+        <div class="kpi-sub">目标 ¥6,000（12/15+1/15）</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-head">
+          <span>朋友借款待还</span>
+          <span class="badge b-primary">0息</span>
+        </div>
+        <div id="kpiDebt" class="kpi-val">¥25,000</div>
+        <div class="bar-track"><div id="kpiDebtBar" class="bar-fill" style="width:0%;background:var(--chart-2);"></div></div>
+        <div id="kpiDebtSub" class="kpi-sub">预计 2027年6月清零</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-head">
+          <span>30天达标</span>
+          <span id="kpiClimbBadge" style="color:var(--primary);font-weight:600;" class="num">攀岩 0 次</span>
+        </div>
+        <div id="kpiDaysPassed" class="kpi-val">0 / 30 天</div>
+        <div class="bar-track"><div id="kpiDaysBar" class="bar-fill" style="width:0%;background:var(--success);"></div></div>
+        <div class="kpi-sub">每日 ≥ 4 项即达标</div>
+      </div>
+    </section>
+
+    <!-- Desktop Navigation -->
+    <nav class="desktop-tabs">
+      <button type="button" class="dtab active" data-tab="daily">每日打卡与花销</button>
+      <button type="button" class="dtab" data-tab="finance">发薪分流与周薪账本</button>
+      <button type="button" class="dtab" data-tab="debt">朋友借款清零</button>
+      <button type="button" class="dtab" data-tab="roadmap">外卖红黑榜与周复盘</button>
+    </nav>
+
+    <!-- PANEL 1: DAILY -->
+    <main id="panel-daily" class="grid-2 ratio-7-5">
+      <div class="card stack">
+        <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:10px;">
+          <div>
+            <div class="row" style="justify-content:flex-start;">
+              <h2 id="dailyTitle" class="sec-title">第 1 天 · 12月7日 (周一)</h2>
+              <span id="dailyStatusPill" class="badge b-muted">0 / 6 项</span>
+            </div>
+            <p id="dailyTargetNote" class="sec-sub">阶段熄灯目标：工作日 00:45 前</p>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="prevDay" type="button" class="btn btn-sm">上一天</button>
+            <button id="nextDay" type="button" class="btn btn-sm">下一天</button>
+          </div>
+        </div>
+
+        <!-- 7 Habits -->
+        <div id="habitList" class="stack-sm"></div>
+
+        <!-- Smoking Cessation Counter -->
+        <div class="divider stack-sm">
+          <div class="row">
+            <div class="row" style="gap:6px;">
+              <strong style="font-size:13px;">🚭 控烟 / 戒烟打卡</strong>
+              <span id="smokeBadge" class="badge b-muted">未记录 · 阶段上限 ≤ 8 根</span>
+            </div>
+            <button id="btnZeroSmoke" type="button" class="btn btn-sm">今日 0 根</button>
+          </div>
+          <div class="row" style="padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border-soft);">
+            <span id="smokeHint" style="font-size:12px;color:var(--muted);">如实记录根数不焦虑，先减量再清零</span>
+            <div class="row" style="gap:8px;">
+              <button id="btnSmokeDec" type="button" class="btn btn-sm" style="width:30px;padding:4px 0;">−</button>
+              <strong id="smokeCountVal" class="num" style="min-width:46px;text-align:center;">— 根</strong>
+              <button id="btnSmokeInc" type="button" class="btn btn-sm" style="width:30px;padding:4px 0;">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Expense Check-in -->
+        <div class="divider stack-sm">
+          <div class="row">
+            <div class="row" style="gap:6px;">
+              <strong style="font-size:13px;">今日花销打卡</strong>
+              <span id="dailySpendBadge" class="badge b-muted">未记账 · 建议 ≤ ¥150</span>
+            </div>
+            <button id="btnZeroSpend" type="button" class="btn btn-sm">今日 ¥0 零花销</button>
+          </div>
+          <form id="dailyExpForm" class="exp-form-grid">
+            <input id="dailyExpAmt" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="金额 ¥" class="num" />
+            <select id="dailyExpCat">
+              <option value="外卖餐饮">外卖餐饮</option>
+              <option value="打车交通">打车交通</option>
+              <option value="咖啡茶饮">咖啡茶饮</option>
+              <option value="香烟">香烟</option>
+              <option value="攀岩运动">攀岩运动</option>
+              <option value="周末约会">周末约会</option>
+              <option value="宠物临时">宠物临时</option>
+              <option value="冲动乱买">冲动乱买</option>
+            </select>
+            <input id="dailyExpNote" type="text" placeholder="备注（如：早餐+咖啡）" class="span-2" />
+            <button type="submit" class="btn btn-primary span-2">+ 记一笔</button>
+          </form>
+          <div id="dailyExpList" class="stack-sm"></div>
+        </div>
+
+        <!-- Body Metrics & Weekly Cleaning -->
+        <div class="divider stack-sm">
+          <div class="row">
+            <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;">
+              <span>昨晚熄灯</span>
+              <select id="bedtimeSelect" style="width:auto;padding:6px 9px;font-size:12px;">
+                <option value="">未记录</option>
+                <option value="23:30前">23:30 前</option>
+                <option value="00:00">00:00 左右</option>
+                <option value="00:30">00:30 左右</option>
+                <option value="00:45">00:45 左右</option>
+                <option value="01:15">01:15 左右</option>
+                <option value="01:30+">01:30 及以后</option>
+              </select>
+            </label>
+            <div class="row" style="gap:6px;">
+              <button id="toggleClimb" type="button" class="btn btn-sm">今日攀岩：未打卡</button>
+              <button id="toggleClean" type="button" class="btn btn-sm">🧹 本周打扫：未完</button>
+            </div>
+          </div>
+
+          <div class="grid-2 ratio-6-6">
+            <div class="slider-box">
+              <div class="row" style="font-size:12px;">
+                <span style="color:var(--muted);">晨起精力感</span>
+                <strong id="energyVal" class="num">3 / 5</strong>
+              </div>
+              <input id="energySlider" type="range" min="1" max="5" value="3" />
+              <div class="row" style="font-size:12px;color:var(--muted);"><span>1 昏沉</span><span>5 清醒</span></div>
+            </div>
+            <div class="slider-box">
+              <div class="row" style="font-size:12px;">
+                <span style="color:var(--muted);">浑身酸痛 / 炎症感</span>
+                <strong id="acheVal" class="num">3 / 5</strong>
+              </div>
+              <input id="acheSlider" type="range" min="1" max="5" value="3" style="accent-color:var(--warning);" />
+              <div class="row" style="font-size:12px;color:var(--muted);"><span>1 轻松</span><span>5 明显</span></div>
+            </div>
+          </div>
+
+          <input id="dailyNote" type="text" placeholder="今日一句话记录（如：晚饭清汤牛肉粉+遛狗25分钟）" />
+        </div>
+      </div>
+
+      <!-- Right: Heatmap + Trend -->
+      <div class="stack">
+        <div class="card stack-sm">
+          <div class="row">
+            <h3 class="sec-title">30天打卡与花销热力图</h3>
+            <span class="sec-sub">点格子切换日期</span>
+          </div>
+          <div id="heatmapGrid" class="heatmap"></div>
+          <div class="row" style="justify-content:flex-start;gap:10px;font-size:12px;color:var(--muted);">
+            <span>绿=达标</span>
+            <span>黄=进行中</span>
+            <span>蓝点=攀岩</span>
+            <span>格子数字=当日花销</span>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="row">
+            <h3 class="sec-title">精力 vs 酸痛炎症感曲线</h3>
+            <span class="sec-sub">近10个已记录日</span>
+          </div>
+          <div id="trendChartWrap" style="width:100%;overflow-x:auto;"></div>
+          <div class="row" style="justify-content:flex-start;gap:14px;font-size:12px;color:var(--muted);">
+            <span style="color:var(--chart-1);">━ 精力（越高越好）</span>
+            <span style="color:var(--warning);">┄ 酸痛炎症（越低越好）</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- PANEL 2: FINANCE -->
+    <main id="panel-finance" class="hidden stack">
+      <section class="card stack">
+        <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:10px;">
+          <div>
+            <h2 class="sec-title">发薪日 10 分钟「四账户强制分流」</h2>
+            <p class="sec-sub">15 号发薪（约 ¥19,000）立刻照单转账并打勾，自动点亮顶部旅游与安全垫</p>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="paydayDecBtn" type="button" class="btn btn-sm">12/15 发薪</button>
+            <button id="paydayJanBtn" type="button" class="btn btn-sm">1/15 发薪</button>
+          </div>
+        </div>
+        <div id="paydayBar" style="width:100%;height:10px;border-radius:999px;overflow:hidden;display:flex;gap:2px;"></div>
+        <div id="paydayList" class="bucket-grid"></div>
+      </section>
+
+      <section class="grid-2 ratio-5-7">
+        <div class="card stack">
+          <div class="row">
+            <h2 class="sec-title">每周 ¥1,050 生活费账本</h2>
+            <select id="weekSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+              <option value="1">第 1 周 (12/07–12/13)</option>
+              <option value="2">第 2 周 (12/14–12/20)</option>
+              <option value="3">第 3 周 (12/21–12/27)</option>
+              <option value="4">第 4 周 (12/28–01/05)</option>
+            </select>
+          </div>
+
+          <form id="expenseForm" class="stack-sm">
+            <div class="grid-2 ratio-6-6">
+              <input id="expAmount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="金额 ¥（如 15.8）" class="num" />
+              <select id="expCat">
+                <option value="外卖餐饮">外卖餐饮</option>
+                <option value="打车交通">打车交通</option>
+                <option value="咖啡茶饮">咖啡茶饮</option>
+                <option value="香烟">香烟</option>
+                <option value="攀岩运动">攀岩运动</option>
+                <option value="周末约会">周末约会</option>
+                <option value="宠物临时">宠物临时</option>
+                <option value="冲动乱买">冲动乱买</option>
+              </select>
+            </div>
+            <input id="expNote" type="text" placeholder="备注（如：清汤牛肉粉 / 下雨打车）" />
+            <button type="submit" class="btn btn-primary">+ 记入本周生活费</button>
+          </form>
+
+          <div class="slider-box">
+            <div class="row" style="font-size:12px;">
+              <strong>本月打车警戒线</strong>
+              <span id="taxiReadout" class="num">¥0 / ¥300</span>
+            </div>
+            <div class="bar-track"><div id="taxiBar" class="bar-fill" style="width:0%;background:var(--chart-3);"></div></div>
+          </div>
+
+          <div class="stack-sm">
+            <strong style="font-size:12px;color:var(--muted);">本周消费结构</strong>
+            <div id="catBreakdown" class="stack-sm"></div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:10px;">
+            <div>
+              <h3 id="expListTitle" class="sec-title">第 1 周支出明细</h3>
+              <p id="expListSub" class="sec-sub">本周已花 ¥0 · 剩余 ¥1,050</p>
+            </div>
+          </div>
+          <div id="expenseList" class="stack-sm"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PANEL 3: DEBT -->
+    <main id="panel-debt" class="hidden grid-2 ratio-7-5">
+      <div class="card stack">
+        <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:10px;">
+          <div>
+            <h2 class="sec-title">朋友借款台账（零平台高息）</h2>
+            <p class="sec-sub">直接点击姓名或总额按实际修改，发薪还款后点按钮销账</p>
+          </div>
+          <button id="btnAddFriend" type="button" class="btn btn-primary btn-sm">+ 新增一笔</button>
+        </div>
+
+        <div id="debtList" class="stack-sm"></div>
+
+        <form id="addFriendForm" class="hidden slider-box stack-sm">
+          <strong style="font-size:12px;">新增朋友借款</strong>
+          <div class="grid-2 ratio-6-6">
+            <input id="newFriendName" type="text" required placeholder="朋友称呼" />
+            <input id="newFriendTotal" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="借款总额 ¥" class="num" />
+          </div>
+          <input id="newFriendNote" type="text" placeholder="备注（如：优先还）" />
+          <div class="row" style="justify-content:flex-end;">
+            <button id="cancelAddFriend" type="button" class="btn btn-sm">取消</button>
+            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="stack">
+        <div class="card stack-sm">
+          <h3 class="sec-title">春节后清债加速器</h3>
+          <p class="sec-sub">12/15与1/15按 ¥2,000 稳还并攒旅游金；2027年2月起提速：</p>
+          <div class="slider-box">
+            <div class="row" style="font-size:12px;">
+              <span style="color:var(--muted);">2月起每月还款</span>
+              <strong id="simMonthlyLabel" class="num" style="color:var(--primary);">¥6,500 / 月</strong>
+            </div>
+            <input id="simSlider" type="range" min="2000" max="8500" step="500" value="6500" />
+          </div>
+          <div style="padding:12px;border-radius:12px;background:var(--success-soft);border:1px solid var(--success-border);">
+            <div style="font-size:12px;color:var(--muted);">按当前待还总额测算</div>
+            <div id="simDate" style="font-size:16px;font-weight:700;color:var(--success);margin-top:2px;">预计 2027年6月彻底清零</div>
+            <div id="simDetail" style="font-size:12px;margin-top:2px;"></div>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="row">
+            <h3 class="sec-title">护信用话术（一键复制）</h3>
+            <button id="copyMsgBtn" type="button" class="btn btn-sm">复制</button>
+          </div>
+          <textarea id="friendMsgBox" rows="5" style="font-size:12px;"></textarea>
+        </div>
+      </div>
+    </main>
+
+    <!-- PANEL 4: ROADMAP & REVIEW -->
+    <main id="panel-roadmap" class="hidden grid-2 ratio-6-6">
+      <div class="card stack">
+        <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:10px;">
+          <h2 class="sec-title">30天分阶段里程碑</h2>
+          <span id="milestonePct" class="badge b-primary">0 / 12</span>
+        </div>
+        <div id="milestoneContainer" class="stack"></div>
+      </div>
+
+      <div class="stack">
+        <div class="card stack-sm">
+          <h2 class="sec-title">点外卖速查卡（控血糖 · 抗炎）</h2>
+          <div style="padding:10px;border-radius:10px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:12px;">
+            <strong>第一铁律：</strong>先吃蔬菜 → 再吃肉/蛋/豆腐 → <strong>最后吃主食（减掉 1/3）</strong>，晚饭后 15–30 分钟去遛狗。
+          </div>
+          <div class="grid-2 ratio-6-6" style="font-size:12px;">
+            <div style="padding:10px;border-radius:10px;background:var(--success-soft);border:1px solid var(--success-border);">
+              <strong style="color:var(--success);">优先点（红榜）</strong>
+              <ul style="margin:6px 0 0;padding-left:16px;">
+                <li>清汤牛肉粉/米线（少粉加菜肉）</li>
+                <li>轻食/波奇饭（油醋汁放一半）</li>
+                <li>白切鸡/去皮烧鹅 + 烫青菜</li>
+                <li>清蒸鱼、白灼虾、少油豆腐</li>
+                <li>早餐：2水煮蛋 + 豆浆/黑咖</li>
+              </ul>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:var(--error-soft);border:1px solid var(--error-border);">
+              <strong style="color:var(--error);">少点（黑榜）</strong>
+              <ul style="margin:6px 0 0;padding-left:16px;">
+                <li>重油勾芡盖浇饭</li>
+                <li>炒饭 / 干炒牛河 / 油泼面</li>
+                <li>厚油麻辣烫 + 满减凑单炸物</li>
+                <li>糖醋/红烧甜口菜配大盒米饭</li>
+                <li>空腹只喝咖啡配甜面包</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="row" style="border-bottom:1px solid var(--border-soft);padding-bottom:8px;">
+            <div>
+              <h2 class="sec-title">周日 21:00 复盘本</h2>
+              <p class="sec-sub">每周花 10 分钟，下周只微调 1 件最卡壳的小事</p>
+            </div>
+            <select id="reviewWeekSelect" style="width:auto;padding:6px 10px;font-size:12px;">
+              <option value="1">第 1 周</option>
+              <option value="2">第 2 周</option>
+              <option value="3">第 3 周</option>
+              <option value="4">第 4 周</option>
+            </select>
+          </div>
+          <div id="reviewAutoStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;"></div>
+          <textarea id="revMoney" rows="2" placeholder="1. 本周最大一笔非必要消费是什么？下周怎么避开？"></textarea>
+          <textarea id="revHealth" rows="2" placeholder="2. 本周颈椎、鼻炎、精力与浑身酸痛感有什么变化？"></textarea>
+          <input id="revNext" type="text" placeholder="3. 下周只挑 1 件最值得微调的小事" />
+          <div class="row" style="justify-content:flex-end;">
+            <button id="btnSaveReview" type="button" class="btn btn-primary">保存本周复盘</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Tab Bar -->
+  <nav class="bottom-nav">
+    <button type="button" class="bnav-btn active" data-tab="daily"><span class="ico">✓</span><span>打卡</span></button>
+    <button type="button" class="bnav-btn" data-tab="finance"><span class="ico">¥</span><span>账本</span></button>
+    <button type="button" class="bnav-btn" data-tab="debt"><span class="ico">🤝</span><span>借款</span></button>
+    <button type="button" class="bnav-btn" data-tab="roadmap"><span class="ico">📋</span><span>复盘</span></button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'restart_30d_state_v2';
+      const CFG_KEY = 'restart_30d_cloud_cfg_v2';
+      const GIST_FILENAME = 'restart30d-data.json';
+      const GIST_DESC = '30天财务止血与健康重启 - 私人云存档（请勿公开）';
+      const START_DATE = new Date(2026, 11, 7); // 2026-12-07 Mon
+      const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+      const HABITS = [
+        { id: 'budget', title: '消费守住红线', desc: '今日花销 ≤ ¥150 且 23:00 后无冲动下单' },
+        { id: 'smoke',  title: '控烟 / 戒烟达标', desc: '今日抽烟 ≤ 阶段上限（逐步减量至 0 根）' },
+        { id: 'food',   title: '控糖进食顺序', desc: '至少 2 顿“先菜肉、后主食（少精制碳水）”' },
+        { id: 'walk',   title: '晚饭后遛狗 / 运动', desc: '晚饭后 15–30 分钟遛狗 ≥15 分钟，或今日攀岩' },
+        { id: 'game',   title: '23:15 准时停机', desc: '打完当盘直接关电脑，不开“最后一局”' },
+        { id: 'nose',   title: '睡前盐水洗鼻', desc: '缓解过敏性鼻炎，减少夜间鼻塞与晨起昏沉' },
+        { id: 'sleep',  title: '达成阶段熄灯目标', desc: '第1–2周 00:45 前 / 第3–4周 00:15 前熄灯' }
+      ];
+
+      const PAYDAYS = {
+        dec: {
+          total: 19000,
+          buckets: [
+            { id: 'dec_fixed',   name: '固定刚性户', amount: 7500, color: 'var(--chart-4)', desc: '房租4500 + 物业水电 + 1狗2猫开销', type: 'fixed' },
+            { id: 'dec_debt',    name: '朋友月还户', amount: 2000, color: 'var(--chart-2)', desc: '按时还朋友固定月供，守住信任', type: 'debt' },
+            { id: 'dec_temp',    name: '清本月临时借', amount: 1000, color: 'var(--warning)', desc: '第一时间结清发薪前周转的 ¥1,000', type: 'temp' },
+            { id: 'dec_living',  name: '个人生活周薪池', amount: 4500, color: 'var(--chart-3)', desc: '每周一转 ¥1,050（留300机动）', type: 'living' },
+            { id: 'dec_cushion', name: '应急安全垫', amount: 1500, color: 'var(--chart-5)', desc: '独立活期，彻底告别发薪前周转', type: 'cushion' },
+            { id: 'dec_travel',  name: '春节旅游专户', amount: 2500, color: 'var(--primary)', desc: '独立卡/理财，只进不出', type: 'travel' }
+          ]
+        },
+        jan: {
+          total: 19000,
+          buckets: [
+            { id: 'jan_fixed',   name: '固定刚性户', amount: 7500, color: 'var(--chart-4)', desc: '房租4500 + 物业水电 + 1狗2猫开销', type: 'fixed' },
+            { id: 'jan_debt',    name: '朋友月还户', amount: 2000, color: 'var(--chart-2)', desc: '按时还朋友，节后2月起提速清零', type: 'debt' },
+            { id: 'jan_living',  name: '个人生活周薪池', amount: 4500, color: 'var(--chart-3)', desc: '每周一转 ¥1,050（留300机动）', type: 'living' },
+            { id: 'jan_cushion', name: '应急安全垫', amount: 1500, color: 'var(--chart-5)', desc: '安全垫累计达 ¥3,000', type: 'cushion' },
+            { id: 'jan_travel',  name: '春节旅游专户', amount: 3500, color: 'var(--primary)', desc: '累计达 ¥6,000 纯现金旅游金！', type: 'travel' }
+          ]
+        }
+      };
+
+      const MILESTONES = [
+        {
+          phase: '第 1 周（12/07–12/13）：止血摸底期',
+          items: [
+            { id: 'm1', text: '把 2–3 万朋友借款逐笔录入“借款”页，摸清真实总额' },
+            { id: 'm2', text: '连续记账 7 天，揪出打车/外卖/乱买里最漏钱的 1 项' },
+            { id: 'm3', text: '每晚生理盐水洗鼻；每餐实践“先菜肉、后主食”' },
+            { id: 'm4', text: '把每天遛狗固定挪到晚饭后 15–30 分钟内' }
+          ]
+        },
+        {
+          phase: '第 2 周（12/14–12/20）：发薪分流上线',
+          items: [
+            { id: 'm5', text: '12/15 发薪 10 分钟内完成分流，结清本月临时 ¥1,000' },
+            { id: 'm6', text: '锁死第一笔 ¥2,500 春节旅游金 + ¥1,500 应急安全垫' },
+            { id: 'm7', text: '给朋友发一条清晰的还款计划消息，卸下心理包袱' },
+            { id: 'm8', text: '收藏 5–8 家控糖抗炎外卖店铺；固定每周 2 次攀岩' }
+          ]
+        },
+        {
+          phase: '第 3–4 周（12/21–01/05）：习惯稳固期',
+          items: [
+            { id: 'm9',  text: '工作日熄灯推进到 00:15 前，周末 10:00 前起床' },
+            { id: 'm10', text: '优化 1狗2猫口粮猫砂囤货价，清理无用自动续费' },
+            { id: 'm11', text: '整理前公司拖欠工资证据，评估是否走劳动维权追回' },
+            { id: 'm12', text: '完成至少 3 次周日复盘，衔接 1/15 存入第2笔旅游金' }
+          ]
+        }
+      ];
+
+      function defaultState() {
+        return {
+          updatedAt: 0,
+          activeTab: 'daily',
+          selectedDay: 0,
+          selectedPayday: 'dec',
+          selectedWeek: 1,
+          selectedReviewWeek: 1,
+          simMonthly: 6500,
+          days: {},
+          weeklyClean: {},
+          paydayChecked: {},
+          expenses: [],
+          debts: [
+            { id: 'd1', name: '本月发薪前周转（朋友）', total: 1000, paid: 0, note: '12/15 发薪第一时间结清' },
+            { id: 'd2', name: '朋友 A（点此改名）', total: 14000, paid: 0, note: '每月固定还，节后提速清零' },
+            { id: 'd3', name: '朋友 B（点此改名）', total: 10000, paid: 0, note: '按实际金额修改' }
+          ],
+          milestones: {},
+          reviews: {}
+        };
+      }
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? Object.assign(fallback(), JSON.parse(raw)) : fallback();
+        } catch (e) { return fallback(); }
+      }
+
+      let state = loadJSON(STORAGE_KEY, defaultState);
+      let cfg = loadJSON(CFG_KEY, () => ({ token: '', gistId: '', pin: '', lastSync: '' }));
+      let syncTimer = null;
+
+      function saveCfg() {
+        try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      }
+
+      function saveLocalOnly() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function saveState(skipCloud) {
+        state.updatedAt = Date.now();
+        saveLocalOnly();
+        if (!skipCloud && cfg.token && cfg.gistId) {
+          scheduleCloudPush();
+        }
+      }
+
+      function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function fmtMoney(n) {
+        const num = Math.round((Number(n) || 0) * 100) / 100;
+        return '¥' + num.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      }
+
+      function getDayDate(idx) {
+        const d = new Date(START_DATE.getTime());
+        d.setDate(d.getDate() + idx);
+        return d;
+      }
+
+      function getWeekForDay(idx) { return Math.min(4, Math.floor(idx / 7) + 1); }
+      function getSmokeLimit(idx) {
+        const w = getWeekForDay(idx);
+        return w === 1 ? 8 : w === 2 ? 5 : w === 3 ? 2 : 0;
+      }
+      function getDayExpenses(idx) { return state.expenses.filter(e => e.dayIdx === idx); }
+      function getDaySpendTotal(idx) { return getDayExpenses(idx).reduce((s, e) => s + Number(e.amount || 0), 0); }
+
+      function getDayData(idx) {
+        if (!state.days[idx]) {
+          state.days[idx] = { habits: {}, bedtime: '', climb: false, zeroSpend: false, smokeCount: null, energy: 3, ache: 3, note: '' };
+        }
+        return state.days[idx];
+      }
+
+      function countDayHabits(d) {
+        if (!d || !d.habits) return 0;
+        return HABITS.reduce((acc, h) => acc + (d.habits[h.id] ? 1 : 0), 0);
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+      }
+
+      // ---------- GITHUB PRIVATE GIST SYNC ----------
+      function setSyncUI(status, text) {
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncText');
+        const modalStatus = document.getElementById('modalSyncStatus');
+        const modalTime = document.getElementById('modalSyncTime');
+        dot.className = 'sync-dot ' + (status || '');
+        label.textContent = text;
+        if (modalStatus) modalStatus.textContent = text;
+        if (modalTime) modalTime.textContent = cfg.lastSync || '—';
+      }
+
+      async function ghFetch(path, opts = {}) {
+        const res = await fetch('https://api.github.com' + path, {
+          ...opts,
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + cfg.token.trim(),
+            'Content-Type': 'application/json',
+            ...(opts.headers || {})
+          }
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+        }
+        return res.json();
+      }
+
+      async function findOrCreateGist() {
+        setSyncUI('syncing', '连接云端中...');
+        // 1. If gistId already set, try reading it
+        if (cfg.gistId) {
+          try {
+            const g = await ghFetch('/gists/' + cfg.gistId.trim());
+            if (g && g.files && g.files[GIST_FILENAME]) {
+              return g;
+            }
+          } catch (e) { /* fall through to search */ }
+        }
+        // 2. Search user's gists for existing archive
+        const list = await ghFetch('/gists?per_page=50');
+        const found = list.find(g => g.files && g.files[GIST_FILENAME]);
+        if (found) {
+          cfg.gistId = found.id;
+          saveCfg();
+          return await ghFetch('/gists/' + found.id);
+        }
+        // 3. Create brand-new secret gist
+        const created = await ghFetch('/gists', {
+          method: 'POST',
+          body: JSON.stringify({
+            description: GIST_DESC,
+            public: false,
+            files: {
+              [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) }
+            }
+          })
+        });
+        cfg.gistId = created.id;
+        cfg.lastSync = fmtNow();
+        saveCfg();
+        return created;
+      }
+
+      function fmtNow() {
+        const d = new Date();
+        return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      async function pullFromCloud(silent) {
+        if (!cfg.token || !cfg.gistId) return false;
+        setSyncUI('syncing', '拉取中...');
+        try {
+          const g = await ghFetch('/gists/' + cfg.gistId.trim());
+          const file = g.files && g.files[GIST_FILENAME];
+          if (file && file.content) {
+            const remote = JSON.parse(file.content);
+            if (!silent || (Number(remote.updatedAt) || 0) > (Number(state.updatedAt) || 0)) {
+              state = Object.assign(defaultState(), remote);
+              saveLocalOnly();
+              renderAll();
+              setActiveTab(state.activeTab || 'daily', true);
+            }
+          }
+          cfg.lastSync = fmtNow();
+          saveCfg();
+          setSyncUI('ok', '云端已同步');
+          if (!silent) showToast('已从私有云端拉取最新数据');
+          return true;
+        } catch (e) {
+          setSyncUI('warn', '离线(已存本地)');
+          if (!silent) showToast('拉取失败，请检查网络或 Token');
+          return false;
+        }
+      }
+
+      async function pushToCloud(silent) {
+        if (!cfg.token || !cfg.gistId) return false;
+        setSyncUI('syncing', '同步中...');
+        try {
+          await ghFetch('/gists/' + cfg.gistId.trim(), {
+            method: 'PATCH',
+            body: JSON.stringify({
+              files: {
+                [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) }
+              }
+            })
+          });
+          cfg.lastSync = fmtNow();
+          saveCfg();
+          setSyncUI('ok', '云端已同步');
+          if (!silent) showToast('已同步到你的私有云存档');
+          return true;
+        } catch (e) {
+          setSyncUI('warn', '待同步(已存本地)');
+          if (!silent) showToast('同步失败：' + e.message);
+          return false;
+        }
+      }
+
+      function scheduleCloudPush() {
+        clearTimeout(syncTimer);
+        setSyncUI('syncing', '准备同步...');
+        syncTimer = setTimeout(() => { pushToCloud(true); }, 1200);
+      }
+
+      // ---------- PIN LOCK ----------
+      let pinBuffer = '';
+      function initPinLock() {
+        const badge = document.getElementById('pinStateBadge');
+        badge.textContent = cfg.pin ? '已开启' : '未开启';
+        badge.className = 'badge ' + (cfg.pin ? 'b-success' : 'b-muted');
+
+        if (!cfg.pin) return;
+        const lockEl = document.getElementById('lockScreen');
+        lockEl.classList.remove('hidden');
+        renderPinPad();
+      }
+
+      function renderPinPad() {
+        const pad = document.getElementById('pinPad');
+        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清空', '0', '⌫'];
+        pad.innerHTML = keys.map(k => `<button type="button" class="pin-key" data-pk="${k}">${k}</button>`).join('');
+        pad.querySelectorAll('[data-pk]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const k = btn.getAttribute('data-pk');
+            if (k === '清空') pinBuffer = '';
+            else if (k === '⌫') pinBuffer = pinBuffer.slice(0, -1);
+            else if (pinBuffer.length < 4) pinBuffer += k;
+            updatePinDots();
+            if (pinBuffer.length === 4) {
+              if (pinBuffer === cfg.pin) {
+                document.getElementById('lockScreen').classList.add('hidden');
+                pinBuffer = '';
+              } else {
+                document.getElementById('lockHint').textContent = '解锁码不正确，请重试';
+                document.getElementById('lockHint').style.color = 'var(--error)';
+                setTimeout(() => { pinBuffer = ''; updatePinDots(); }, 300);
+              }
+            }
+          });
+        });
+      }
+
+      function updatePinDots() {
+        document.querySelectorAll('#pinDots .pin-dot').forEach((d, i) => {
+          d.classList.toggle('filled', i < pinBuffer.length);
+        });
+      }
+
+      // ---------- RENDERING ----------
+      function computePayoff(remaining, monthlyPostCNY) {
+        if (remaining <= 0) return { label: '已清零', detail: '无债一身轻！' };
+        let rem = remaining;
+        let year = 2026, month = 12;
+        rem -= Math.min(rem, 3000);
+        if (rem <= 0) return { label: '2026年12月', detail: '12月发薪就能结清！' };
+        year = 2027; month = 1;
+        rem -= Math.min(rem, 2000);
+        if (rem <= 0) return { label: '2027年1月', detail: '春节前即可全部结清！' };
+        let extra = 0;
+        while (rem > 0 && extra < 48) {
+          extra++;
+          rem -= Math.max(500, monthlyPostCNY);
+          month++;
+          if (month > 12) { month = 1; year++; }
+        }
+        return {
+          label: `${year}年${month}月`,
+          detail: `节后仅需 ${extra} 个月清零，之后每月可净存 ${fmtMoney(monthlyPostCNY)}+`
+        };
+      }
+
+      function renderKPIs() {
+        const w = Number(state.selectedWeek) || 1;
+        const spent = state.expenses.filter(e => Number(e.week) === w).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const left = 1050 - spent;
+        const pct = Math.min(100, Math.round((spent / 1050) * 100));
+
+        document.getElementById('kpiWeekLabel').textContent = `第${w}周余额`;
+        document.getElementById('kpiWeekLeft').textContent = (left < 0 ? '-' : '') + fmtMoney(Math.abs(left));
+        document.getElementById('kpiWeekSub').textContent = `已花 ${fmtMoney(spent)} / ¥1,050`;
+
+        const bar = document.getElementById('kpiWeekBar');
+        const badge = document.getElementById('kpiWeekBadge');
+        bar.style.width = pct + '%';
+        if (left < 0) {
+          bar.style.background = 'var(--error)';
+          badge.className = 'badge b-error'; badge.textContent = '超支';
+        } else if (pct >= 80) {
+          bar.style.background = 'var(--warning)';
+          badge.className = 'badge b-warning'; badge.textContent = '警戒';
+        } else {
+          bar.style.background = 'var(--success)';
+          badge.className = 'badge b-success'; badge.textContent = '健康';
+        }
+
+        let travel = 0, cushion = 0;
+        Object.values(PAYDAYS).forEach(p => p.buckets.forEach(b => {
+          if (state.paydayChecked[b.id]) {
+            if (b.type === 'travel') travel += b.amount;
+            if (b.type === 'cushion') cushion += b.amount;
+          }
+        }));
+        document.getElementById('kpiTravel').textContent = fmtMoney(travel);
+        document.getElementById('kpiCushionTag').textContent = `垫底 ${fmtMoney(cushion)}`;
+        document.getElementById('kpiTravelBar').style.width = Math.min(100, Math.round((travel / 6000) * 100)) + '%';
+
+        const totalDebt = state.debts.reduce((s, d) => s + Math.max(0, Number(d.total) || 0), 0);
+        const totalPaid = state.debts.reduce((s, d) => s + Math.min(Number(d.total) || 0, Math.max(0, Number(d.paid) || 0)), 0);
+        const rem = Math.max(0, totalDebt - totalPaid);
+        const sim = computePayoff(rem, state.simMonthly);
+        document.getElementById('kpiDebt').textContent = fmtMoney(rem);
+        document.getElementById('kpiDebtBar').style.width = (totalDebt > 0 ? Math.round((totalPaid / totalDebt) * 100) : 100) + '%';
+        document.getElementById('kpiDebtSub').textContent = rem === 0 ? '已全部结清 🎉' : `预计 ${sim.label}清零`;
+
+        let passed = 0, climbs = 0, smokeFree = 0;
+        for (let i = 0; i < 30; i++) {
+          const d = state.days[i];
+          if (d) {
+            if (countDayHabits(d) >= 4) passed++;
+            if (d.climb) climbs++;
+            if (d.smokeCount === 0) smokeFree++;
+          }
+        }
+        document.getElementById('kpiDaysPassed').textContent = `${passed} / 30 天`;
+        document.getElementById('kpiDaysBar').style.width = Math.round((passed / 30) * 100) + '%';
+        document.getElementById('kpiClimbBadge').textContent = `攀岩${climbs} · 无烟${smokeFree}天`;
+      }
+
+      function renderDaily() {
+        const idx = state.selectedDay;
+        const dd = getDayDate(idx);
+        const data = getDayData(idx);
+        const count = countDayHabits(data);
+        const totalHabits = HABITS.length;
+        const targetSleep = idx < 14 ? '00:45' : '00:15';
+        const smokeLimit = getSmokeLimit(idx);
+        const curWeek = getWeekForDay(idx);
+
+        document.getElementById('dailyTitle').textContent = `第 ${idx + 1} 天 · ${dd.getMonth() + 1}月${dd.getDate()}日 (${WEEKDAYS[dd.getDay()]})`;
+        document.getElementById('dailyTargetNote').textContent = `熄灯 ${targetSleep} 前 · 控烟上限 ≤ ${smokeLimit} 根（≥4 项达标）`;
+
+        const pill = document.getElementById('dailyStatusPill');
+        pill.textContent = count >= 4 ? `${count}/${totalHabits} 达标` : `${count}/${totalHabits} 项`;
+        pill.className = 'badge ' + (count >= 4 ? 'b-success' : count > 0 ? 'b-warning' : 'b-muted');
+
+        const listEl = document.getElementById('habitList');
+        listEl.innerHTML = HABITS.map(h => {
+          const checked = !!data.habits[h.id];
+          let desc = h.desc;
+          if (h.id === 'sleep') desc = `本阶段目标：工作日 ${targetSleep} 前熄灯入睡`;
+          if (h.id === 'smoke') desc = smokeLimit === 0 ? '冲刺阶段：全天 0 根无烟日！' : `第 ${curWeek} 周目标：今日抽烟 ≤ ${smokeLimit} 根`;
+          return `
+            <button type="button" class="habit-item ${checked ? 'done' : ''}" data-habit="${h.id}">
+              <span class="chk">${checked ? '✓' : ''}</span>
+              <span style="min-width:0;flex:1;">
+                <span style="display:block;font-weight:600;font-size:14px;">${esc(h.title)}</span>
+                <span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;">${esc(desc)}</span>
+              </span>
+            </button>
+          `;
+        }).join('');
+        listEl.querySelectorAll('[data-habit]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cur = getDayData(state.selectedDay);
+            const hid = btn.getAttribute('data-habit');
+            cur.habits[hid] = !cur.habits[hid];
+            saveState();
+            renderAll();
+          });
+        });
+
+        // Smoking counter UI
+        const sc = data.smokeCount;
+        const smokeBadge = document.getElementById('smokeBadge');
+        const zeroSmokeBtn = document.getElementById('btnZeroSmoke');
+        const smokeCountVal = document.getElementById('smokeCountVal');
+        if (sc === null || sc === undefined) {
+          smokeCountVal.textContent = '— 根';
+          smokeBadge.className = 'badge b-muted';
+          smokeBadge.textContent = smokeLimit === 0 ? '未记录 · 目标 0 根' : `未记录 · 上限 ≤ ${smokeLimit} 根`;
+          zeroSmokeBtn.className = 'btn btn-sm';
+          zeroSmokeBtn.textContent = '今日 0 根';
+        } else if (sc === 0) {
+          smokeCountVal.textContent = '0 根';
+          smokeBadge.className = 'badge b-success';
+          smokeBadge.textContent = '全天无烟 🎉';
+          zeroSmokeBtn.className = 'btn btn-sm btn-success';
+          zeroSmokeBtn.textContent = '✓ 已打卡 0 根';
+        } else if (sc <= smokeLimit) {
+          smokeCountVal.textContent = `${sc} 根`;
+          smokeBadge.className = 'badge b-success';
+          smokeBadge.textContent = `今日 ${sc} 根 / 达标`;
+          zeroSmokeBtn.className = 'btn btn-sm';
+          zeroSmokeBtn.textContent = '重置为 0 根';
+        } else {
+          smokeCountVal.textContent = `${sc} 根`;
+          smokeBadge.className = 'badge b-warning';
+          smokeBadge.textContent = `今日 ${sc} 根（超 ${sc - smokeLimit} 根）`;
+          zeroSmokeBtn.className = 'btn btn-sm';
+          zeroSmokeBtn.textContent = '重置为 0 根';
+        }
+
+        // Daily Expense Check-in
+        const dayExps = getDayExpenses(idx);
+        const daySpend = getDaySpendTotal(idx);
+        const spendBadge = document.getElementById('dailySpendBadge');
+        const zeroBtn = document.getElementById('btnZeroSpend');
+        if (dayExps.length > 0) {
+          if (daySpend <= 150) {
+            spendBadge.className = 'badge b-success';
+            spendBadge.textContent = `今日 ${fmtMoney(daySpend)} / ≤ ¥150`;
+          } else {
+            spendBadge.className = 'badge b-warning';
+            spendBadge.textContent = `今日 ${fmtMoney(daySpend)}（超 ${fmtMoney(daySpend - 150)}）`;
+          }
+          zeroBtn.disabled = true;
+          zeroBtn.className = 'btn btn-sm';
+          zeroBtn.textContent = '已有花销';
+        } else if (data.zeroSpend) {
+          spendBadge.className = 'badge b-success';
+          spendBadge.textContent = '今日 ¥0 · 零花销达标';
+          zeroBtn.disabled = false;
+          zeroBtn.className = 'btn btn-sm btn-success';
+          zeroBtn.textContent = '✓ 已打卡 ¥0';
+        } else {
+          spendBadge.className = 'badge b-muted';
+          spendBadge.textContent = '未记账 · 建议 ≤ ¥150';
+          zeroBtn.disabled = false;
+          zeroBtn.className = 'btn btn-sm';
+          zeroBtn.textContent = '今日 ¥0 零花销';
+        }
+
+        const dailyExpEl = document.getElementById('dailyExpList');
+        if (dayExps.length === 0) {
+          dailyExpEl.innerHTML = `<div style="font-size:12px;color:var(--muted);">记在这里的每笔都会自动同步到「第 ${getWeekForDay(idx)} 周账本」与「打车警戒线」。</div>`;
+        } else {
+          dailyExpEl.innerHTML = dayExps.map(e => `
+            <div class="exp-row">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span class="badge ${e.cat === '冲动乱买' ? 'b-error' : 'b-muted'}">${esc(e.cat)}</span>
+                <span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.note || '无备注')}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <strong class="num">-${fmtMoney(e.amount)}</strong>
+                <button type="button" data-del-de="${e.id}" class="btn btn-sm" style="padding:2px 6px;">删</button>
+              </div>
+            </div>
+          `).join('');
+          dailyExpEl.querySelectorAll('[data-del-de]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.expenses = state.expenses.filter(x => x.id !== btn.getAttribute('data-del-de'));
+              saveState();
+              renderAll();
+            });
+          });
+        }
+
+        document.getElementById('bedtimeSelect').value = data.bedtime || '';
+        document.getElementById('energySlider').value = data.energy || 3;
+        document.getElementById('energyVal').textContent = `${data.energy || 3} / 5`;
+        document.getElementById('acheSlider').value = data.ache || 3;
+        document.getElementById('acheVal').textContent = `${data.ache || 3} / 5`;
+        document.getElementById('dailyNote').value = data.note || '';
+
+        const climbBtn = document.getElementById('toggleClimb');
+        climbBtn.className = 'btn btn-sm ' + (data.climb ? 'btn-primary' : '');
+        climbBtn.textContent = data.climb ? '✓ 今日攀岩：已打卡' : '今日攀岩：未打卡';
+
+        const cleaned = !!(state.weeklyClean && state.weeklyClean[curWeek]);
+        const cleanBtn = document.getElementById('toggleClean');
+        cleanBtn.className = 'btn btn-sm ' + (cleaned ? 'btn-success' : '');
+        cleanBtn.textContent = cleaned ? `✓ 第${curWeek}周已大扫除` : `🧹 第${curWeek}周打扫：未完`;
+
+        document.getElementById('prevDay').disabled = idx <= 0;
+        document.getElementById('nextDay').disabled = idx >= 29;
+
+        // Heatmap
+        const grid = document.getElementById('heatmapGrid');
+        let cells = '';
+        for (let i = 0; i < 30; i++) {
+          const d = getDayDate(i);
+          const item = state.days[i];
+          const c = countDayHabits(item);
+          const sp = getDaySpendTotal(i);
+          const lv = c === totalHabits ? 'lv3' : c >= 4 ? 'lv2' : c > 0 ? 'lv1' : '';
+          const spDisp = Math.round(sp * 100) / 100;
+          const sub = sp > 0 ? `¥${spDisp}` : (item && item.zeroSpend ? '¥0' : `${c}/${totalHabits}`);
+          cells += `
+            <button type="button" data-day="${i}" class="day-cell ${lv} ${i === idx ? 'sel' : ''}">
+              <div class="num">${d.getMonth() + 1}/${d.getDate()}</div>
+              <div class="num" style="opacity:0.9;">${sub}</div>
+              ${item && item.climb ? '<span class="dot"></span>' : ''}
+            </button>
+          `;
+        }
+        grid.innerHTML = cells;
+        grid.querySelectorAll('[data-day]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.selectedDay = Number(b.getAttribute('data-day'));
+            saveLocalOnly();
+            renderDaily();
+          });
+        });
+
+        renderTrendChart();
+      }
+
+      function renderTrendChart() {
+        const wrap = document.getElementById('trendChartWrap');
+        const logged = [];
+        for (let i = 0; i < 30; i++) {
+          const d = state.days[i];
+          if (d && (countDayHabits(d) > 0 || d.bedtime || d.note || d.climb || d.energy !== 3 || d.ache !== 3)) {
+            logged.push({ date: getDayDate(i), energy: d.energy || 3, ache: d.ache || 3 });
+          }
+        }
+        const pts = logged.slice(-10);
+        if (pts.length === 0) {
+          wrap.innerHTML = `<div style="padding:24px;text-align:center;font-size:12px;color:var(--muted);background:var(--surface);border-radius:10px;border:1px dashed var(--border);">打卡并滑动记录精力/酸痛感后，这里会自动生成改善曲线</div>`;
+          return;
+        }
+        const w = 340, h = 140, padL = 26, padR = 14, padT = 14, padB = 24;
+        const innerW = w - padL - padR, innerH = h - padT - padB;
+        const xAt = i => pts.length === 1 ? padL + innerW / 2 : padL + (i / (pts.length - 1)) * innerW;
+        const yAt = v => padT + ((5 - v) / 4) * innerH;
+
+        let gridLines = '';
+        for (let v = 1; v <= 5; v++) {
+          const y = yAt(v);
+          gridLines += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border-soft)" />`;
+          gridLines += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="12">${v}</text>`;
+        }
+        const ePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.energy).toFixed(1)}`).join(' ');
+        const aPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.ache).toFixed(1)}`).join(' ');
+        const dots = pts.map((p, i) => {
+          const x = xAt(i).toFixed(1);
+          return `
+            <circle cx="${x}" cy="${yAt(p.energy).toFixed(1)}" r="3.5" fill="var(--chart-1)" />
+            <circle cx="${x}" cy="${yAt(p.ache).toFixed(1)}" r="3.5" fill="var(--warning)" />
+            <text x="${x}" y="${h - 5}" text-anchor="middle" fill="var(--muted)" font-size="12">${p.date.getMonth() + 1}/${p.date.getDate()}</text>
+          `;
+        }).join('');
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;min-width:260px;">
+            ${gridLines}
+            ${pts.length > 1 ? `<path d="${ePath}" fill="none" stroke="var(--chart-1)" stroke-width="2.2" stroke-linecap="round" />` : ''}
+            ${pts.length > 1 ? `<path d="${aPath}" fill="none" stroke="var(--warning)" stroke-width="2.2" stroke-dasharray="4 3" stroke-linecap="round" />` : ''}
+            ${dots}
+          </svg>
+        `;
+      }
+
+      function renderFinance() {
+        const key = state.selectedPayday;
+        const p = PAYDAYS[key];
+        document.getElementById('paydayDecBtn').className = 'btn btn-sm ' + (key === 'dec' ? 'btn-primary' : '');
+        document.getElementById('paydayJanBtn').className = 'btn btn-sm ' + (key === 'jan' ? 'btn-primary' : '');
+
+        document.getElementById('paydayBar').innerHTML = p.buckets.map(b =>
+          `<div style="width:${(b.amount / p.total) * 100}%;background:${b.color};"></div>`
+        ).join('');
+
+        const listEl = document.getElementById('paydayList');
+        listEl.innerHTML = p.buckets.map(b => {
+          const done = !!state.paydayChecked[b.id];
+          return `
+            <button type="button" class="bucket-card ${done ? 'done' : ''}" data-bucket="${b.id}">
+              <span class="chk">${done ? '✓' : ''}</span>
+              <span style="min-width:0;flex:1;">
+                <span class="row" style="gap:4px;">
+                  <strong style="font-size:13px;">${esc(b.name)}</strong>
+                  <strong class="num" style="font-size:14px;">${fmtMoney(b.amount)}</strong>
+                </span>
+                <span style="display:block;font-size:12px;color:var(--muted);margin-top:3px;">${esc(b.desc)}</span>
+              </span>
+            </button>
+          `;
+        }).join('');
+        listEl.querySelectorAll('[data-bucket]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const bid = btn.getAttribute('data-bucket');
+            state.paydayChecked[bid] = !state.paydayChecked[bid];
+            saveState();
+            renderAll();
+          });
+        });
+
+        const w = Number(state.selectedWeek) || 1;
+        document.getElementById('weekSelect').value = String(w);
+        const weekExps = state.expenses.filter(e => Number(e.week) === w);
+        const spent = weekExps.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const left = 1050 - spent;
+        document.getElementById('expListTitle').textContent = `第 ${w} 周支出明细（${weekExps.length} 笔）`;
+        document.getElementById('expListSub').textContent = left >= 0
+          ? `本周已花 ${fmtMoney(spent)} · 剩余 ${fmtMoney(left)}`
+          : `本周已花 ${fmtMoney(spent)} · 超支 ${fmtMoney(Math.abs(left))}`;
+
+        const taxi = state.expenses.filter(e => e.cat === '打车交通').reduce((s, e) => s + Number(e.amount || 0), 0);
+        document.getElementById('taxiReadout').textContent = `${fmtMoney(taxi)} / ¥300`;
+        const taxiBar = document.getElementById('taxiBar');
+        taxiBar.style.width = Math.min(100, Math.round((taxi / 300) * 100)) + '%';
+        taxiBar.style.background = taxi > 300 ? 'var(--error)' : taxi >= 210 ? 'var(--warning)' : 'var(--chart-3)';
+
+        const catMap = {};
+        weekExps.forEach(e => { catMap[e.cat] = (catMap[e.cat] || 0) + Number(e.amount || 0); });
+        const cats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+        document.getElementById('catBreakdown').innerHTML = cats.length === 0
+          ? `<div style="font-size:12px;color:var(--muted);">本周暂无支出</div>`
+          : cats.map(([cat, amt]) => {
+            const pct = spent > 0 ? Math.round((amt / spent) * 100) : 0;
+            const col = cat === '冲动乱买' ? 'var(--error)' : cat === '打车交通' ? 'var(--warning)' : 'var(--primary)';
+            return `
+              <div>
+                <div class="row" style="font-size:12px;">
+                  <span>${esc(cat)}</span>
+                  <span class="num" style="color:var(--muted);">${fmtMoney(amt)} (${pct}%)</span>
+                </div>
+                <div class="bar-track" style="margin-top:4px;"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+              </div>
+            `;
+          }).join('');
+
+        const expEl = document.getElementById('expenseList');
+        expEl.innerHTML = weekExps.length === 0
+          ? `<div style="padding:28px;text-align:center;font-size:12px;color:var(--muted);">本周还没有支出记录</div>`
+          : weekExps.slice().reverse().map(e => `
+            <div class="exp-row">
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="badge ${e.cat === '冲动乱买' ? 'b-error' : 'b-muted'}">${esc(e.cat)}</span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.note || '无备注')}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(e.ts || '')}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <strong class="num" style="font-size:14px;">-${fmtMoney(e.amount)}</strong>
+                <button type="button" data-del-exp="${e.id}" class="btn btn-sm">删</button>
+              </div>
+            </div>
+          `).join('');
+        expEl.querySelectorAll('[data-del-exp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.expenses = state.expenses.filter(x => x.id !== btn.getAttribute('data-del-exp'));
+            saveState();
+            renderAll();
+          });
+        });
+      }
+
+      function renderDebt() {
+        const listEl = document.getElementById('debtList');
+        listEl.innerHTML = state.debts.length === 0
+          ? `<div style="padding:24px;text-align:center;font-size:12px;color:var(--muted);">暂无待还借款</div>`
+          : state.debts.map(d => {
+            const total = Math.max(0, Number(d.total) || 0);
+            const paid = Math.min(total, Math.max(0, Number(d.paid) || 0));
+            const rem = total - paid;
+            const pct = total > 0 ? Math.round((paid / total) * 100) : 100;
+            return `
+              <div class="slider-box stack-sm">
+                <div class="row">
+                  <input type="text" data-dname="${d.id}" value="${esc(d.name)}" style="width:auto;flex:1;min-width:130px;padding:4px 6px;font-weight:700;background:transparent;border-color:transparent;" />
+                  <div class="row" style="gap:6px;">
+                    <span style="font-size:12px;color:var(--muted);">¥</span>
+                    <input type="number" min="0" step="0.01" inputmode="decimal" data-dtotal="${d.id}" value="${total}" class="num" style="width:92px;padding:5px 7px;font-size:13px;" />
+                    <button type="button" data-ddel="${d.id}" class="btn btn-sm">删</button>
+                  </div>
+                </div>
+                <div class="bar-track" style="margin:0;"><div class="bar-fill" style="width:${pct}%;background:${rem === 0 ? 'var(--success)' : 'var(--chart-2)'};"></div></div>
+                <div class="row" style="font-size:12px;">
+                  <span class="num" style="color:var(--muted);">已还 ${fmtMoney(paid)} · 待还 <strong style="color:var(--fg);">${fmtMoney(rem)}</strong></span>
+                  <div class="row" style="gap:5px;">
+                    <button type="button" data-repay="${d.id}" data-amt="1000" class="btn btn-sm">+1000</button>
+                    <button type="button" data-repay="${d.id}" data-amt="2000" class="btn btn-sm">+2000</button>
+                    <button type="button" data-rall="${d.id}" class="btn btn-sm btn-success">结清</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+        listEl.querySelectorAll('[data-dname]').forEach(inp => inp.addEventListener('change', () => {
+          const it = state.debts.find(x => x.id === inp.getAttribute('data-dname'));
+          if (it) { it.name = inp.value.trim() || it.name; saveState(); }
+        }));
+        listEl.querySelectorAll('[data-dtotal]').forEach(inp => inp.addEventListener('change', () => {
+          const it = state.debts.find(x => x.id === inp.getAttribute('data-dtotal'));
+          if (it) { it.total = Math.max(0, Number(inp.value) || 0); saveState(); renderAll(); }
+        }));
+        listEl.querySelectorAll('[data-ddel]').forEach(btn => btn.addEventListener('click', () => {
+          state.debts = state.debts.filter(x => x.id !== btn.getAttribute('data-ddel'));
+          saveState(); renderAll();
+        }));
+        listEl.querySelectorAll('[data-repay]').forEach(btn => btn.addEventListener('click', () => {
+          const it = state.debts.find(x => x.id === btn.getAttribute('data-repay'));
+          const amt = Number(btn.getAttribute('data-amt'));
+          if (it) { it.paid = Math.min(it.total, (Number(it.paid) || 0) + amt); saveState(); renderAll(); showToast(`已记录还款 ${fmtMoney(amt)}`); }
+        }));
+        listEl.querySelectorAll('[data-rall]').forEach(btn => btn.addEventListener('click', () => {
+          const it = state.debts.find(x => x.id === btn.getAttribute('data-rall'));
+          if (it) { it.paid = it.total; saveState(); renderAll(); showToast(`已结清「${it.name}」 🎉`); }
+        }));
+
+        const rem = state.debts.reduce((s, d) => s + Math.max(0, (Number(d.total) || 0) - (Number(d.paid) || 0)), 0);
+        document.getElementById('simSlider').value = state.simMonthly;
+        document.getElementById('simMonthlyLabel').textContent = `${fmtMoney(state.simMonthly)} / 月`;
+        const sim = computePayoff(rem, state.simMonthly);
+        document.getElementById('simDate').textContent = rem === 0 ? '已全部结清 🎉' : `预计 ${sim.label} 彻底清零`;
+        document.getElementById('simDetail').textContent = sim.detail;
+        document.getElementById('friendMsgBox').value =
+          `之前因为上家公司拖欠工资，多亏你帮我周转！我现在的薪资和收支已经重新理顺了，给你同步下我的明确还款计划：12月15日发薪后先按月固定还，春节后从2月起每个月提速还款，预计最晚在 ${sim.label} 前全部结清。非常感谢帮忙，之后每月15号发薪后我第一时间转你！`;
+      }
+
+      function renderRoadmap() {
+        let done = 0, total = 0;
+        document.getElementById('milestoneContainer').innerHTML = MILESTONES.map(g => `
+          <div class="stack-sm">
+            <strong style="font-size:12px;color:var(--primary);">${esc(g.phase)}</strong>
+            ${g.items.map(it => {
+              total++;
+              const ok = !!state.milestones[it.id];
+              if (ok) done++;
+              return `
+                <button type="button" class="habit-item ms-item ${ok ? 'done' : ''}" data-ms="${it.id}" style="padding:9px 10px;">
+                  <span class="chk">${ok ? '✓' : ''}</span>
+                  <span style="font-size:12px;${ok ? 'text-decoration:line-through;color:var(--muted);' : ''}">${esc(it.text)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+        document.getElementById('milestonePct').textContent = `${done} / ${total}`;
+        document.querySelectorAll('[data-ms]').forEach(btn => btn.addEventListener('click', () => {
+          const mid = btn.getAttribute('data-ms');
+          state.milestones[mid] = !state.milestones[mid];
+          saveState();
+          renderRoadmap();
+        }));
+
+        const rw = Number(state.selectedReviewWeek) || 1;
+        document.getElementById('reviewWeekSelect').value = String(rw);
+        const sIdx = (rw - 1) * 7, eIdx = rw === 4 ? 30 : rw * 7;
+        let passed = 0, climbs = 0, smokeFreeW = 0;
+        for (let i = sIdx; i < eIdx; i++) {
+          const d = state.days[i];
+          if (d) {
+            if (countDayHabits(d) >= 4) passed++;
+            if (d.climb) climbs++;
+            if (d.smokeCount === 0) smokeFreeW++;
+          }
+        }
+        const cleanedW = !!(state.weeklyClean && state.weeklyClean[rw]);
+        const spent = state.expenses.filter(e => Number(e.week) === rw).reduce((s, e) => s + Number(e.amount || 0), 0);
+        document.getElementById('reviewAutoStats').innerHTML = `
+          <div class="slider-box"><div style="font-size:12px;color:var(--muted);">本周花费</div><strong class="num" style="color:${spent > 1050 ? 'var(--error)' : 'var(--fg)'};">${fmtMoney(spent)}</strong></div>
+          <div class="slider-box"><div style="font-size:12px;color:var(--muted);">无烟 / 攀岩</div><strong class="num" style="color:var(--primary);">${smokeFreeW}天 / ${climbs}次</strong></div>
+          <div class="slider-box"><div style="font-size:12px;color:var(--muted);">本周大扫除</div><strong style="color:${cleanedW ? 'var(--success)' : 'var(--muted)'};">${cleanedW ? '✓ 已完成' : '未完成'}</strong></div>
+        `;
+        const rev = state.reviews[rw] || { money: '', health: '', next: '' };
+        document.getElementById('revMoney').value = rev.money || '';
+        document.getElementById('revHealth').value = rev.health || '';
+        document.getElementById('revNext').value = rev.next || '';
+      }
+
+      function setActiveTab(tab, skipSave) {
+        state.activeTab = tab;
+        if (!skipSave) saveLocalOnly();
+        ['daily', 'finance', 'debt', 'roadmap'].forEach(t => {
+          document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('[data-tab]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+        });
+      }
+
+      function renderAll() {
+        renderKPIs();
+        renderDaily();
+        renderFinance();
+        renderDebt();
+        renderRoadmap();
+      }
+
+      // ---------- EVENT BINDINGS ----------
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-tab')));
+      });
+      document.getElementById('prevDay').addEventListener('click', () => {
+        if (state.selectedDay > 0) { state.selectedDay--; saveLocalOnly(); renderDaily(); }
+      });
+      document.getElementById('nextDay').addEventListener('click', () => {
+        if (state.selectedDay < 29) { state.selectedDay++; saveLocalOnly(); renderDaily(); }
+      });
+      document.getElementById('bedtimeSelect').addEventListener('change', e => {
+        getDayData(state.selectedDay).bedtime = e.target.value; saveState(); renderDaily();
+      });
+      document.getElementById('toggleClimb').addEventListener('click', () => {
+        const d = getDayData(state.selectedDay); d.climb = !d.climb; saveState(); renderAll();
+      });
+      document.getElementById('toggleClean').addEventListener('click', () => {
+        if (!state.weeklyClean) state.weeklyClean = {};
+        const w = getWeekForDay(state.selectedDay);
+        state.weeklyClean[w] = !state.weeklyClean[w];
+        saveState();
+        renderAll();
+        showToast(state.weeklyClean[w] ? `第 ${w} 周除敏大扫除已打卡 🧹` : `已取消第 ${w} 周大扫除打卡`);
+      });
+      function updateSmokeCount(nextVal) {
+        const idx = state.selectedDay;
+        const d = getDayData(idx);
+        d.smokeCount = Math.max(0, nextVal);
+        const limit = getSmokeLimit(idx);
+        d.habits.smoke = d.smokeCount <= limit;
+        saveState();
+        renderAll();
+      }
+      document.getElementById('btnZeroSmoke').addEventListener('click', () => {
+        updateSmokeCount(0);
+        showToast('太棒了！今日 0 根无烟打卡成功 🚭');
+      });
+      document.getElementById('btnSmokeDec').addEventListener('click', () => {
+        const cur = getDayData(state.selectedDay).smokeCount;
+        updateSmokeCount(cur === null || cur === undefined ? 0 : cur - 1);
+      });
+      document.getElementById('btnSmokeInc').addEventListener('click', () => {
+        const cur = getDayData(state.selectedDay).smokeCount;
+        updateSmokeCount(cur === null || cur === undefined ? 1 : cur + 1);
+      });
+      document.getElementById('energySlider').addEventListener('input', e => {
+        const v = Number(e.target.value); getDayData(state.selectedDay).energy = v;
+        document.getElementById('energyVal').textContent = `${v} / 5`; saveState(); renderTrendChart();
+      });
+      document.getElementById('acheSlider').addEventListener('input', e => {
+        const v = Number(e.target.value); getDayData(state.selectedDay).ache = v;
+        document.getElementById('acheVal').textContent = `${v} / 5`; saveState(); renderTrendChart();
+      });
+      document.getElementById('dailyNote').addEventListener('change', e => {
+        getDayData(state.selectedDay).note = e.target.value; saveState();
+      });
+
+      document.getElementById('dailyExpForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const amt = Number(document.getElementById('dailyExpAmt').value);
+        if (!amt || amt <= 0) return;
+        const cat = document.getElementById('dailyExpCat').value;
+        const note = document.getElementById('dailyExpNote').value.trim();
+        const dayIdx = state.selectedDay;
+        const week = getWeekForDay(dayIdx);
+        const dd = getDayDate(dayIdx);
+        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week, amount: amt, cat, note, ts: `${dd.getMonth() + 1}月${dd.getDate()}日` });
+        const d = getDayData(dayIdx);
+        d.zeroSpend = false;
+        if (getDaySpendTotal(dayIdx) <= 150 && cat !== '冲动乱买') d.habits.budget = true;
+        state.selectedWeek = week;
+        document.getElementById('dailyExpAmt').value = '';
+        document.getElementById('dailyExpNote').value = '';
+        saveState();
+        renderAll();
+        showToast(`已记 ${cat} ${fmtMoney(amt)}`);
+      });
+
+      document.getElementById('btnZeroSpend').addEventListener('click', () => {
+        const dayIdx = state.selectedDay;
+        if (getDayExpenses(dayIdx).length > 0) return;
+        const d = getDayData(dayIdx);
+        d.zeroSpend = !d.zeroSpend;
+        if (d.zeroSpend) { d.habits.budget = true; showToast('今日零花销达标！'); }
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('paydayDecBtn').addEventListener('click', () => { state.selectedPayday = 'dec'; saveLocalOnly(); renderFinance(); });
+      document.getElementById('paydayJanBtn').addEventListener('click', () => { state.selectedPayday = 'jan'; saveLocalOnly(); renderFinance(); });
+      document.getElementById('weekSelect').addEventListener('change', e => { state.selectedWeek = Number(e.target.value); saveLocalOnly(); renderAll(); });
+
+      document.getElementById('expenseForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const amt = Number(document.getElementById('expAmount').value);
+        if (!amt || amt <= 0) return;
+        const cat = document.getElementById('expCat').value;
+        const note = document.getElementById('expNote').value.trim();
+        const w = Number(state.selectedWeek) || 1;
+        const dayIdx = getWeekForDay(state.selectedDay) === w ? state.selectedDay : (w - 1) * 7;
+        const dd = getDayDate(dayIdx);
+        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week: w, amount: amt, cat, note, ts: `${dd.getMonth() + 1}月${dd.getDate()}日` });
+        getDayData(dayIdx).zeroSpend = false;
+        document.getElementById('expAmount').value = '';
+        document.getElementById('expNote').value = '';
+        saveState();
+        renderAll();
+        showToast(`已记 ${cat} ${fmtMoney(amt)}`);
+      });
+
+      document.getElementById('btnAddFriend').addEventListener('click', () => document.getElementById('addFriendForm').classList.toggle('hidden'));
+      document.getElementById('cancelAddFriend').addEventListener('click', () => document.getElementById('addFriendForm').classList.add('hidden'));
+      document.getElementById('addFriendForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('newFriendName').value.trim();
+        const total = Number(document.getElementById('newFriendTotal').value);
+        const note = document.getElementById('newFriendNote').value.trim();
+        if (!name || !total) return;
+        state.debts.push({ id: 'd_' + Date.now(), name, total, paid: 0, note });
+        document.getElementById('newFriendName').value = '';
+        document.getElementById('newFriendTotal').value = '';
+        document.getElementById('newFriendNote').value = '';
+        document.getElementById('addFriendForm').classList.add('hidden');
+        saveState(); renderAll(); showToast('已新增朋友借款');
+      });
+      document.getElementById('simSlider').addEventListener('input', e => {
+        state.simMonthly = Number(e.target.value); saveState(); renderKPIs(); renderDebt();
+      });
+      document.getElementById('copyMsgBtn').addEventListener('click', async () => {
+        const txt = document.getElementById('friendMsgBox').value;
+        try { await navigator.clipboard.writeText(txt); } catch (e) { document.getElementById('friendMsgBox').select(); document.execCommand('copy'); }
+        showToast('话术已复制');
+      });
+
+      document.getElementById('reviewWeekSelect').addEventListener('change', e => {
+        state.selectedReviewWeek = Number(e.target.value); saveLocalOnly(); renderRoadmap();
+      });
+      document.getElementById('btnSaveReview').addEventListener('click', () => {
+        state.reviews[state.selectedReviewWeek] = {
+          money: document.getElementById('revMoney').value.trim(),
+          health: document.getElementById('revHealth').value.trim(),
+          next: document.getElementById('revNext').value.trim()
+        };
+        saveState();
+        showToast('本周复盘已保存');
+      });
+
+      // Modal & Sync Controls
+      const syncModal = document.getElementById('syncModal');
+      document.getElementById('openSyncBtn').addEventListener('click', () => {
+        document.getElementById('ghTokenInput').value = cfg.token || '';
+        document.getElementById('ghGistInput').value = cfg.gistId || '';
+        syncModal.classList.remove('hidden');
+      });
+      document.getElementById('closeSyncModal').addEventListener('click', () => syncModal.classList.add('hidden'));
+      syncModal.addEventListener('click', e => { if (e.target === syncModal) syncModal.classList.add('hidden'); });
+
+      document.getElementById('btnConnectGist').addEventListener('click', async () => {
+        const tk = document.getElementById('ghTokenInput').value.trim();
+        const gid = document.getElementById('ghGistInput').value.trim();
+        if (!tk) { showToast('请先粘贴 GitHub Token'); return; }
+        cfg.token = tk;
+        cfg.gistId = gid;
+        saveCfg();
+        try {
+          const g = await findOrCreateGist();
+          document.getElementById('ghGistInput').value = cfg.gistId;
+          const file = g.files && g.files[GIST_FILENAME];
+          if (file && file.content) {
+            const remote = JSON.parse(file.content);
+            if ((Number(remote.updatedAt) || 0) >= (Number(state.updatedAt) || 0)) {
+              state = Object.assign(defaultState(), remote);
+              saveLocalOnly();
+              renderAll();
+            } else {
+              await pushToCloud(true);
+            }
+          }
+          cfg.lastSync = fmtNow();
+          saveCfg();
+          setSyncUI('ok', '云端已同步');
+          showToast('私有云同步已连通！');
+        } catch (e) {
+          setSyncUI('err', 'Token 无效');
+          showToast('连接失败：请确认 Token 勾选了 gist 权限');
+        }
+      });
+
+      document.getElementById('btnPullCloud').addEventListener('click', () => pullFromCloud(false));
+      document.getElementById('btnPushCloud').addEventListener('click', () => pushToCloud(false));
+
+      document.getElementById('btnSavePin').addEventListener('click', () => {
+        const val = document.getElementById('pinNewInput').value.trim();
+        if (!/^\d{4}$/.test(val)) { showToast('请输入 4 位纯数字'); return; }
+        cfg.pin = val;
+        saveCfg();
+        document.getElementById('pinNewInput').value = '';
+        document.getElementById('pinStateBadge').textContent = '已开启';
+        document.getElementById('pinStateBadge').className = 'badge b-success';
+        showToast('4 位隐私锁已开启');
+      });
+      document.getElementById('btnClearPin').addEventListener('click', () => {
+        cfg.pin = '';
+        saveCfg();
+        document.getElementById('pinStateBadge').textContent = '未开启';
+        document.getElementById('pinStateBadge').className = 'badge b-muted';
+        showToast('隐私锁已关闭');
+      });
+
+      document.getElementById('btnExport').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = '30天重启备份.json'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('已导出 JSON 备份');
+      });
+      document.getElementById('inputImport').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            state = Object.assign(defaultState(), JSON.parse(r.result));
+            saveState(); renderAll(); showToast('备份已恢复');
+          } catch (err) { showToast('导入失败：格式有误'); }
+        };
+        r.readAsText(f);
+      });
+      document.getElementById('btnReset').addEventListener('click', () => {
+        if (!confirm('确定清空本地所有记录吗？（若已连云端也会同步清空）')) return;
+        state = defaultState(); saveState(); renderAll(); showToast('已重置');
+      });
+
+      // Service Worker Registration
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // Boot
+      initPinLock();
+      setActiveTab(state.activeTab || 'daily', true);
+      renderAll();
+      if (cfg.token && cfg.gistId) {
+        setSyncUI('ok', '云端已连接');
+        pullFromCloud(true);
+      } else {
+        setSyncUI('', '配置云同步');
+      }
+    })();
+  </script>
+</body>
+</html>
