@@ -699,6 +699,11 @@
           </div>
         </div>
 
+        <div class="grid-2 ratio-6-6" aria-label="日期设置">
+          <label class="stack-sm" style="min-width:0">计划起始日<input id="planStartInput" type="date" min="1900-01-01" max="9999-12-02" style="min-width:0"></label>
+          <label class="stack-sm" style="min-width:0">打卡日期<input id="checkinDateInput" type="date" style="min-width:0"></label>
+        </div>
+        <p id="planDateHelp" class="sec-sub"></p>
         <!-- 7 Habits -->
         <div id="habitList" class="stack-sm"></div>
 
@@ -842,12 +847,13 @@
       <section class="grid-2 ratio-5-7">
         <div class="card stack">
           <div class="row">
-            <h2 class="sec-title">每周 ¥1,050 生活费账本</h2>
+            <h2 class="sec-title">生活费账本 · 整周 ¥1,050</h2>
             <select id="weekSelect" style="width:auto;padding:6px 10px;font-size:12px;">
               <option value="1">第 1 周 (12/07–12/13)</option>
               <option value="2">第 2 周 (12/14–12/20)</option>
               <option value="3">第 3 周 (12/21–12/27)</option>
-              <option value="4">第 4 周 (12/28–01/05)</option>
+              <option value="4">第 4 周</option>
+              <option value="5">第 29–30 天</option>
             </select>
           </div>
 
@@ -1001,6 +1007,7 @@
               <option value="2">第 2 周</option>
               <option value="3">第 3 周</option>
               <option value="4">第 4 周</option>
+              <option value="5">第 29–30 天</option>
             </select>
           </div>
           <div id="reviewAutoStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;"></div>
@@ -1031,7 +1038,8 @@
       const CFG_KEY = 'restart_30d_cloud_cfg_v2';
       const GIST_FILENAME = 'restart30d-data.json';
       const GIST_DESC = '30天财务止血与健康重启 - 私人云存档（请勿公开）';
-      const START_DATE = new Date(2026, 11, 7); // 2026-12-07 Mon
+      const BASE_DAY = Date.UTC(2026, 11, 7); // Permanent anchor for existing records.
+      const DAY_MS = 86400000;
       const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
       const HABITS = [
@@ -1051,7 +1059,7 @@
             { id: 'dec_fixed',   name: '固定刚性户', amount: 7500, color: 'var(--chart-4)', desc: '房租4500 + 物业水电 + 1狗2猫开销', type: 'fixed' },
             { id: 'dec_debt',    name: '朋友月还户', amount: 2000, color: 'var(--chart-2)', desc: '按时还朋友固定月供，守住信任', type: 'debt' },
             { id: 'dec_temp',    name: '清本月临时借', amount: 1000, color: 'var(--warning)', desc: '第一时间结清发薪前周转的 ¥1,000', type: 'temp' },
-            { id: 'dec_living',  name: '个人生活周薪池', amount: 4500, color: 'var(--chart-3)', desc: '每周一转 ¥1,050（留300机动）', type: 'living' },
+            { id: 'dec_living',  name: '个人生活周薪池', amount: 4500, color: 'var(--chart-3)', desc: '每周一转 ¥1,050（最后两天留 ¥300）', type: 'living' },
             { id: 'dec_cushion', name: '应急安全垫', amount: 1500, color: 'var(--chart-5)', desc: '独立活期，彻底告别发薪前周转', type: 'cushion' },
             { id: 'dec_travel',  name: '春节旅游专户', amount: 2500, color: 'var(--primary)', desc: '独立卡/理财，只进不出', type: 'travel' }
           ]
@@ -1070,7 +1078,7 @@
 
       const MILESTONES = [
         {
-          phase: '第 1 周（12/07–12/13）：止血摸底期',
+          phase: '第 1 周：止血摸底期',
           items: [
             { id: 'm1', text: '把 2–3 万朋友借款逐笔录入“借款”页，摸清真实总额' },
             { id: 'm2', text: '连续记账 7 天，揪出打车/外卖/乱买里最漏钱的 1 项' },
@@ -1079,7 +1087,7 @@
           ]
         },
         {
-          phase: '第 2 周（12/14–12/20）：发薪分流上线',
+          phase: '第 2 周：发薪分流上线',
           items: [
             { id: 'm5', text: '12/15 发薪 10 分钟内完成分流，结清本月临时 ¥1,000' },
             { id: 'm6', text: '锁死第一笔 ¥2,500 春节旅游金 + ¥1,500 应急安全垫' },
@@ -1088,7 +1096,7 @@
           ]
         },
         {
-          phase: '第 3–4 周（12/21–01/05）：习惯稳固期',
+          phase: '第 3 周至第 30 天：习惯稳固期',
           items: [
             { id: 'm9',  text: '工作日熄灯推进到 00:15 前，周末 10:00 前起床' },
             { id: 'm10', text: '优化 1狗2猫口粮猫砂囤货价，清理无用自动续费' },
@@ -1102,7 +1110,9 @@
         return {
           updatedAt: 0,
           activeTab: 'daily',
-          selectedDay: 0,
+          selectedDay: null,
+          planStart: '2026-12-07',
+          cycleArchives: {},
           selectedPayday: 'dec',
           selectedWeek: 1,
           selectedReviewWeek: 1,
@@ -1157,13 +1167,53 @@
         return '¥' + num.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
       }
 
-      function getDayDate(idx) {
-        const d = new Date(START_DATE.getTime());
-        d.setDate(d.getDate() + idx);
-        return d;
+      function getDayDate(idx) { return new Date(BASE_DAY + idx * DAY_MS); }
+      function dayISO(idx) { return getDayDate(idx).toISOString().slice(0, 10); }
+      function dateIndex(value) {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01') return null;
+        const ms = Date.parse(value + 'T00:00:00Z');
+        return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? (ms - BASE_DAY) / DAY_MS : null;
       }
-
-      function getWeekForDay(idx) { return Math.min(4, Math.floor(idx / 7) + 1); }
+      function startIndex() {
+        const x = dateIndex(state.planStart);
+        return x === null || state.planStart > '9999-12-02' ? 0 : x;
+      }
+      function defaultSelectedDay() {
+        const d = new Date(), start = startIndex();
+        const x = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - BASE_DAY) / DAY_MS;
+        return x >= start && x < start + 30 ? x : start;
+      }
+      function getWeekForDay(idx) {
+        const offset = idx - startIndex();
+        return offset >= 0 && offset < 30 ? Math.floor(offset / 7) + 1 : 0;
+      }
+      function weekBudget(w) { return w === 5 ? 300 : 1050; }
+      function weekExpenses(w) {
+        return state.expenses.filter(e => Number.isSafeInteger(e.dayIdx) && getWeekForDay(e.dayIdx) === w);
+      }
+      function weekLabels(id, current) {
+        const select = document.getElementById(id);
+        for (const opt of select.options) {
+          const w = Number(opt.value), start = startIndex() + (w - 1) * 7;
+          const end = Math.min(start + 6, startIndex() + 29);
+          opt.textContent = (w === 5 ? '第 29–30 天' : '第 ' + w + ' 周') + ' (' + dayISO(start).slice(5) + '–' + dayISO(end).slice(5) + ')';
+        }
+        select.value = String(current);
+      }
+      function changeStart(value) {
+        const prev = dayISO(startIndex());
+        if (dateIndex(value) === null || value > '9999-12-02' || value === prev) return false;
+        state.cycleArchives = state.cycleArchives || {};
+        state.cycleArchives[prev] = { weeklyClean: state.weeklyClean, milestones: state.milestones, reviews: state.reviews };
+        const archived = state.cycleArchives[value] || {};
+        state.weeklyClean = archived.weeklyClean || {};
+        state.milestones = archived.milestones || {};
+        state.reviews = archived.reviews || {};
+        state.planStart = value;
+        state.selectedDay = defaultSelectedDay();
+        state.selectedWeek = state.selectedReviewWeek = getWeekForDay(state.selectedDay);
+        return true;
+      }
       function getSmokeLimit(idx) {
         const w = getWeekForDay(idx);
         return w === 1 ? 8 : w === 2 ? 5 : w === 3 ? 2 : 0;
@@ -1178,9 +1228,14 @@
         return state.days[idx];
       }
 
-      function countDayHabits(d) {
+      function refreshBudgetFlag(idx) {
+        const d = getDayData(idx), rows = getDayExpenses(idx);
+        d.habits.budget = rows.length ? Math.round(getDaySpendTotal(idx) * 100) <= 15000 && !rows.some(e => e.cat === '冲动乱买') : !!d.zeroSpend;
+      }
+      function budgetInvalid(idx) { return Math.round(getDaySpendTotal(idx) * 100) > 15000 || getDayExpenses(idx).some(e => e.cat === '冲动乱买'); }
+      function countDayHabits(d, idx) {
         if (!d || !d.habits) return 0;
-        return HABITS.reduce((acc, h) => acc + (d.habits[h.id] ? 1 : 0), 0);
+        return HABITS.reduce((acc, h) => acc + (d.habits[h.id] && (h.id !== 'budget' || !budgetInvalid(idx)) ? 1 : 0), 0);
       }
 
       function showToast(msg) {
@@ -1269,7 +1324,13 @@
           const file = g.files && g.files[GIST_FILENAME];
           if (file && file.content) {
             const remote = JSON.parse(file.content);
-            if (!silent || (Number(remote.updatedAt) || 0) > (Number(state.updatedAt) || 0)) {
+            const remoteTime = Number(remote.updatedAt) || 0, localTime = Number(state.updatedAt) || 0;
+            if (!silent && remoteTime <= localTime) {
+              setSyncUI('warn', '已保留本地记录');
+              showToast('云端不是更新版本，没有覆盖本地记录');
+              return false;
+            }
+            if (remoteTime > localTime) {
               state = Object.assign(defaultState(), remote);
               saveLocalOnly();
               renderAll();
@@ -1387,13 +1448,13 @@
 
       function renderKPIs() {
         const w = Number(state.selectedWeek) || 1;
-        const spent = state.expenses.filter(e => Number(e.week) === w).reduce((s, e) => s + Number(e.amount || 0), 0);
-        const left = 1050 - spent;
-        const pct = Math.min(100, Math.round((spent / 1050) * 100));
+        const spent = weekExpenses(w).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const left = weekBudget(w) - spent;
+        const pct = Math.min(100, Math.round((spent / weekBudget(w)) * 100));
 
         document.getElementById('kpiWeekLabel').textContent = `第${w}周余额`;
         document.getElementById('kpiWeekLeft').textContent = (left < 0 ? '-' : '') + fmtMoney(Math.abs(left));
-        document.getElementById('kpiWeekSub').textContent = `已花 ${fmtMoney(spent)} / ¥1,050`;
+        document.getElementById('kpiWeekSub').textContent = `已花 ${fmtMoney(spent)} / ${fmtMoney(weekBudget(w))}`;
 
         const bar = document.getElementById('kpiWeekBar');
         const badge = document.getElementById('kpiWeekBadge');
@@ -1429,10 +1490,10 @@
         document.getElementById('kpiDebtSub').textContent = rem === 0 ? '已全部结清 🎉' : `预计 ${sim.label}清零`;
 
         let passed = 0, climbs = 0, smokeFree = 0;
-        for (let i = 0; i < 30; i++) {
+        for (let i = startIndex(); i < startIndex() + 30; i++) {
           const d = state.days[i];
           if (d) {
-            if (countDayHabits(d) >= 4) passed++;
+            if (countDayHabits(d, i) >= 4) passed++;
             if (d.climb) climbs++;
             if (d.smokeCount === 0) smokeFree++;
           }
@@ -1446,13 +1507,17 @@
         const idx = state.selectedDay;
         const dd = getDayDate(idx);
         const data = getDayData(idx);
-        const count = countDayHabits(data);
+        const count = countDayHabits(data, idx);
         const totalHabits = HABITS.length;
-        const targetSleep = idx < 14 ? '00:45' : '00:15';
+        const targetSleep = idx - startIndex() < 14 ? '00:45' : '00:15';
         const smokeLimit = getSmokeLimit(idx);
         const curWeek = getWeekForDay(idx);
 
-        document.getElementById('dailyTitle').textContent = `第 ${idx + 1} 天 · ${dd.getMonth() + 1}月${dd.getDate()}日 (${WEEKDAYS[dd.getDay()]})`;
+        document.getElementById('dailyTitle').textContent = `第 ${idx - startIndex() + 1} 天 · ${dd.getUTCMonth() + 1}月${dd.getUTCDate()}日 (${WEEKDAYS[dd.getUTCDay()]})`;
+        const start = startIndex(), input = document.getElementById('checkinDateInput');
+        input.min = dayISO(start); input.max = dayISO(start + 29); input.value = dayISO(idx);
+        document.getElementById('planStartInput').value = input.min;
+        document.getElementById('planDateHelp').textContent = input.min + ' 至 ' + input.max + '。旧记录保留在原日期；改回原起始日可查看原计划。';
         document.getElementById('dailyTargetNote').textContent = `熄灯 ${targetSleep} 前 · 控烟上限 ≤ ${smokeLimit} 根（≥4 项达标）`;
 
         const pill = document.getElementById('dailyStatusPill');
@@ -1461,7 +1526,7 @@
 
         const listEl = document.getElementById('habitList');
         listEl.innerHTML = HABITS.map(h => {
-          const checked = !!data.habits[h.id];
+          const checked = !!data.habits[h.id] && (h.id !== 'budget' || !budgetInvalid(idx));
           let desc = h.desc;
           if (h.id === 'sleep') desc = `本阶段目标：工作日 ${targetSleep} 前熄灯入睡`;
           if (h.id === 'smoke') desc = smokeLimit === 0 ? '冲刺阶段：全天 0 根无烟日！' : `第 ${curWeek} 周目标：今日抽烟 ≤ ${smokeLimit} 根`;
@@ -1479,6 +1544,7 @@
           btn.addEventListener('click', () => {
             const cur = getDayData(state.selectedDay);
             const hid = btn.getAttribute('data-habit');
+            if (hid === 'budget' && budgetInvalid(state.selectedDay)) { showToast('这天的已记消费不符合预算目标'); return; }
             cur.habits[hid] = !cur.habits[hid];
             saveState();
             renderAll();
@@ -1565,6 +1631,7 @@
           dailyExpEl.querySelectorAll('[data-del-de]').forEach(btn => {
             btn.addEventListener('click', () => {
               state.expenses = state.expenses.filter(x => x.id !== btn.getAttribute('data-del-de'));
+              refreshBudgetFlag(idx);
               saveState();
               renderAll();
             });
@@ -1587,23 +1654,23 @@
         cleanBtn.className = 'btn btn-sm ' + (cleaned ? 'btn-success' : '');
         cleanBtn.textContent = cleaned ? `✓ 第${curWeek}周已大扫除` : `🧹 第${curWeek}周打扫：未完`;
 
-        document.getElementById('prevDay').disabled = idx <= 0;
-        document.getElementById('nextDay').disabled = idx >= 29;
+        document.getElementById('prevDay').disabled = idx <= startIndex();
+        document.getElementById('nextDay').disabled = idx >= startIndex() + 29;
 
         // Heatmap
         const grid = document.getElementById('heatmapGrid');
         let cells = '';
-        for (let i = 0; i < 30; i++) {
+        for (let i = startIndex(); i < startIndex() + 30; i++) {
           const d = getDayDate(i);
           const item = state.days[i];
-          const c = countDayHabits(item);
+          const c = countDayHabits(item, i);
           const sp = getDaySpendTotal(i);
           const lv = c === totalHabits ? 'lv3' : c >= 4 ? 'lv2' : c > 0 ? 'lv1' : '';
           const spDisp = Math.round(sp * 100) / 100;
           const sub = sp > 0 ? `¥${spDisp}` : (item && item.zeroSpend ? '¥0' : `${c}/${totalHabits}`);
           cells += `
             <button type="button" data-day="${i}" class="day-cell ${lv} ${i === idx ? 'sel' : ''}">
-              <div class="num">${d.getMonth() + 1}/${d.getDate()}</div>
+              <div class="num">${d.getUTCMonth() + 1}/${d.getUTCDate()}</div>
               <div class="num" style="opacity:0.9;">${sub}</div>
               ${item && item.climb ? '<span class="dot"></span>' : ''}
             </button>
@@ -1613,8 +1680,9 @@
         grid.querySelectorAll('[data-day]').forEach(b => {
           b.addEventListener('click', () => {
             state.selectedDay = Number(b.getAttribute('data-day'));
+            state.selectedWeek = getWeekForDay(state.selectedDay);
             saveLocalOnly();
-            renderDaily();
+            renderAll();
           });
         });
 
@@ -1624,9 +1692,9 @@
       function renderTrendChart() {
         const wrap = document.getElementById('trendChartWrap');
         const logged = [];
-        for (let i = 0; i < 30; i++) {
+        for (let i = startIndex(); i < startIndex() + 30; i++) {
           const d = state.days[i];
-          if (d && (countDayHabits(d) > 0 || d.bedtime || d.note || d.climb || d.energy !== 3 || d.ache !== 3)) {
+          if (d && (countDayHabits(d, i) > 0 || d.bedtime || d.note || d.climb || d.energy !== 3 || d.ache !== 3)) {
             logged.push({ date: getDayDate(i), energy: d.energy || 3, ache: d.ache || 3 });
           }
         }
@@ -1653,7 +1721,7 @@
           return `
             <circle cx="${x}" cy="${yAt(p.energy).toFixed(1)}" r="3.5" fill="var(--chart-1)" />
             <circle cx="${x}" cy="${yAt(p.ache).toFixed(1)}" r="3.5" fill="var(--warning)" />
-            <text x="${x}" y="${h - 5}" text-anchor="middle" fill="var(--muted)" font-size="12">${p.date.getMonth() + 1}/${p.date.getDate()}</text>
+            <text x="${x}" y="${h - 5}" text-anchor="middle" fill="var(--muted)" font-size="12">${p.date.getUTCMonth() + 1}/${p.date.getUTCDate()}</text>
           `;
         }).join('');
         wrap.innerHTML = `
@@ -1702,17 +1770,18 @@
         });
 
         const w = Number(state.selectedWeek) || 1;
-        document.getElementById('weekSelect').value = String(w);
-        const weekExps = state.expenses.filter(e => Number(e.week) === w);
+        weekLabels('weekSelect', w);
+        const weekExps = weekExpenses(w);
         const spent = weekExps.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const left = 1050 - spent;
+        const left = weekBudget(w) - spent;
         document.getElementById('expListTitle').textContent = `第 ${w} 周支出明细（${weekExps.length} 笔）`;
         document.getElementById('expListSub').textContent = left >= 0
           ? `本周已花 ${fmtMoney(spent)} · 剩余 ${fmtMoney(left)}`
           : `本周已花 ${fmtMoney(spent)} · 超支 ${fmtMoney(Math.abs(left))}`;
 
-        const taxi = state.expenses.filter(e => e.cat === '打车交通').reduce((s, e) => s + Number(e.amount || 0), 0);
-        document.getElementById('taxiReadout').textContent = `${fmtMoney(taxi)} / ¥300`;
+        const month = dayISO(state.selectedDay).slice(0, 7);
+        const taxi = state.expenses.filter(e => e.cat === '打车交通' && Number.isSafeInteger(e.dayIdx) && Math.abs(e.dayIdx) < 2900000 && dayISO(e.dayIdx).slice(0, 7) === month).reduce((s, e) => s + Number(e.amount || 0), 0);
+        document.getElementById('taxiReadout').textContent = `${month}：${fmtMoney(taxi)} / ¥300`;
         const taxiBar = document.getElementById('taxiBar');
         taxiBar.style.width = Math.min(100, Math.round((taxi / 300) * 100)) + '%';
         taxiBar.style.background = taxi > 300 ? 'var(--error)' : taxi >= 210 ? 'var(--warning)' : 'var(--chart-3)';
@@ -1756,7 +1825,9 @@
           `).join('');
         expEl.querySelectorAll('[data-del-exp]').forEach(btn => {
           btn.addEventListener('click', () => {
+            const removed = state.expenses.find(x => x.id === btn.getAttribute('data-del-exp'));
             state.expenses = state.expenses.filter(x => x.id !== btn.getAttribute('data-del-exp'));
+            if (removed) refreshBudgetFlag(removed.dayIdx);
             saveState();
             renderAll();
           });
@@ -1854,21 +1925,21 @@
         }));
 
         const rw = Number(state.selectedReviewWeek) || 1;
-        document.getElementById('reviewWeekSelect').value = String(rw);
-        const sIdx = (rw - 1) * 7, eIdx = rw === 4 ? 30 : rw * 7;
+        weekLabels('reviewWeekSelect', rw);
+        const sIdx = startIndex() + (rw - 1) * 7, eIdx = Math.min(sIdx + 7, startIndex() + 30);
         let passed = 0, climbs = 0, smokeFreeW = 0;
         for (let i = sIdx; i < eIdx; i++) {
           const d = state.days[i];
           if (d) {
-            if (countDayHabits(d) >= 4) passed++;
+            if (countDayHabits(d, i) >= 4) passed++;
             if (d.climb) climbs++;
             if (d.smokeCount === 0) smokeFreeW++;
           }
         }
         const cleanedW = !!(state.weeklyClean && state.weeklyClean[rw]);
-        const spent = state.expenses.filter(e => Number(e.week) === rw).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const spent = weekExpenses(rw).reduce((s, e) => s + Number(e.amount || 0), 0);
         document.getElementById('reviewAutoStats').innerHTML = `
-          <div class="slider-box"><div style="font-size:12px;color:var(--muted);">本周花费</div><strong class="num" style="color:${spent > 1050 ? 'var(--error)' : 'var(--fg)'};">${fmtMoney(spent)}</strong></div>
+          <div class="slider-box"><div style="font-size:12px;color:var(--muted);">本周花费</div><strong class="num" style="color:${spent > weekBudget(rw) ? 'var(--error)' : 'var(--fg)'};">${fmtMoney(spent)}</strong></div>
           <div class="slider-box"><div style="font-size:12px;color:var(--muted);">无烟 / 攀岩</div><strong class="num" style="color:var(--primary);">${smokeFreeW}天 / ${climbs}次</strong></div>
           <div class="slider-box"><div style="font-size:12px;color:var(--muted);">本周大扫除</div><strong style="color:${cleanedW ? 'var(--success)' : 'var(--muted)'};">${cleanedW ? '✓ 已完成' : '未完成'}</strong></div>
         `;
@@ -1890,6 +1961,7 @@
       }
 
       function renderAll() {
+        if (!Number.isSafeInteger(state.selectedDay) || !getWeekForDay(state.selectedDay)) state.selectedDay = defaultSelectedDay();
         renderKPIs();
         renderDaily();
         renderFinance();
@@ -1902,10 +1974,21 @@
         btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-tab')));
       });
       document.getElementById('prevDay').addEventListener('click', () => {
-        if (state.selectedDay > 0) { state.selectedDay--; saveLocalOnly(); renderDaily(); }
+        if (state.selectedDay > startIndex()) { state.selectedDay--; state.selectedWeek = getWeekForDay(state.selectedDay); saveLocalOnly(); renderAll(); }
       });
       document.getElementById('nextDay').addEventListener('click', () => {
-        if (state.selectedDay < 29) { state.selectedDay++; saveLocalOnly(); renderDaily(); }
+        if (state.selectedDay < startIndex() + 29) { state.selectedDay++; state.selectedWeek = getWeekForDay(state.selectedDay); saveLocalOnly(); renderAll(); }
+      });
+      document.getElementById('planStartInput').addEventListener('change', e => {
+        if (changeStart(e.target.value)) saveState();
+        renderAll();
+      });
+      document.getElementById('checkinDateInput').addEventListener('change', e => {
+        const idx = dateIndex(e.target.value);
+        if (idx !== null && getWeekForDay(idx)) {
+          state.selectedDay = idx; state.selectedWeek = getWeekForDay(idx); saveLocalOnly();
+        }
+        renderAll();
       });
       document.getElementById('bedtimeSelect').addEventListener('change', e => {
         getDayData(state.selectedDay).bedtime = e.target.value; saveState(); renderDaily();
@@ -1936,7 +2019,7 @@
       });
       document.getElementById('btnSmokeDec').addEventListener('click', () => {
         const cur = getDayData(state.selectedDay).smokeCount;
-        updateSmokeCount(cur === null || cur === undefined ? 0 : cur - 1);
+        if (cur !== null && cur !== undefined) updateSmokeCount(cur - 1);
       });
       document.getElementById('btnSmokeInc').addEventListener('click', () => {
         const cur = getDayData(state.selectedDay).smokeCount;
@@ -1963,10 +2046,10 @@
         const dayIdx = state.selectedDay;
         const week = getWeekForDay(dayIdx);
         const dd = getDayDate(dayIdx);
-        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week, amount: amt, cat, note, ts: `${dd.getMonth() + 1}月${dd.getDate()}日` });
+        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week, amount: amt, cat, note, ts: `${dd.getUTCMonth() + 1}月${dd.getUTCDate()}日` });
         const d = getDayData(dayIdx);
         d.zeroSpend = false;
-        if (getDaySpendTotal(dayIdx) <= 150 && cat !== '冲动乱买') d.habits.budget = true;
+        refreshBudgetFlag(dayIdx);
         state.selectedWeek = week;
         document.getElementById('dailyExpAmt').value = '';
         document.getElementById('dailyExpNote').value = '';
@@ -1980,7 +2063,8 @@
         if (getDayExpenses(dayIdx).length > 0) return;
         const d = getDayData(dayIdx);
         d.zeroSpend = !d.zeroSpend;
-        if (d.zeroSpend) { d.habits.budget = true; showToast('今日零花销达标！'); }
+        refreshBudgetFlag(dayIdx);
+        if (d.zeroSpend) showToast('今日零花销达标！');
         saveState();
         renderAll();
       });
@@ -1996,10 +2080,11 @@
         const cat = document.getElementById('expCat').value;
         const note = document.getElementById('expNote').value.trim();
         const w = Number(state.selectedWeek) || 1;
-        const dayIdx = getWeekForDay(state.selectedDay) === w ? state.selectedDay : (w - 1) * 7;
+        const dayIdx = getWeekForDay(state.selectedDay) === w ? state.selectedDay : startIndex() + (w - 1) * 7;
         const dd = getDayDate(dayIdx);
-        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week: w, amount: amt, cat, note, ts: `${dd.getMonth() + 1}月${dd.getDate()}日` });
+        state.expenses.push({ id: 'e_' + Date.now(), dayIdx, week: w, amount: amt, cat, note, ts: `${dd.getUTCMonth() + 1}月${dd.getUTCDate()}日` });
         getDayData(dayIdx).zeroSpend = false;
+        refreshBudgetFlag(dayIdx);
         document.getElementById('expAmount').value = '';
         document.getElementById('expNote').value = '';
         saveState();
