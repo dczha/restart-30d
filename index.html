@@ -1281,14 +1281,14 @@
         if (cfg.gistId) {
           try {
             const g = await ghFetch('/gists/' + cfg.gistId.trim());
-            if (g && g.files && g.files[GIST_FILENAME]) {
+            if (g && g.public !== true && g.files && g.files[GIST_FILENAME]) {
               return g;
             }
           } catch (e) { /* fall through to search */ }
         }
         // 2. Search user's gists for existing archive
         const list = await ghFetch('/gists?per_page=50');
-        const found = list.find(g => g.files && g.files[GIST_FILENAME]);
+        const found = list.find(g => g.public !== true && g.files && g.files[GIST_FILENAME]);
         if (found) {
           cfg.gistId = found.id;
           saveCfg();
@@ -1316,27 +1316,56 @@
         return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       }
 
+      function readCloudState(g) {
+        if (g.public === true) throw new Error('不能同步到公开 Gist');
+        const file = g.files && g.files[GIST_FILENAME];
+        if (!file || file.truncated || !file.content) throw new Error('云存档不完整');
+        const snapshot = JSON.parse(file.content);
+        if (!snapshot || !Array.isArray(snapshot.expenses) || !Array.isArray(snapshot.debts) || !snapshot.days || Array.isArray(snapshot.days) || typeof snapshot.days !== 'object') throw new Error('云存档格式有误');
+        return snapshot;
+      }
+      function matchingPayload(a, b) {
+        const keys = ['days','weeklyClean','paydayChecked','expenses','debts','milestones','reviews','planStart','cycleArchives'];
+        return keys.every(k => JSON.stringify(a[k] ?? defaultState()[k]) === JSON.stringify(b[k] ?? defaultState()[k]));
+      }
+      function remoteVersion(g, snapshot) {
+        return g.history?.[0]?.version || (String(g.updated_at || '') + ':' + (Number(snapshot.updatedAt) || 0));
+      }
+      function currentSyncBase() {
+        return cfg.syncBase?.gistId === cfg.gistId ? cfg.syncBase : null;
+      }
+      function setSyncBase(g, remote, localTime) {
+        cfg.syncBase = { gistId: cfg.gistId, version: remoteVersion(g, remote), localTime };
+      }
+      function announceConflict(silent) {
+        setSyncUI('warn', '同步冲突 · 本地已保留');
+        if (!silent) showToast('同步冲突：建议先导出本地备份，再手动选择拉取或上传');
+      }
       async function pullFromCloud(silent) {
         if (!cfg.token || !cfg.gistId) return false;
         setSyncUI('syncing', '拉取中...');
         try {
           const g = await ghFetch('/gists/' + cfg.gistId.trim());
-          const file = g.files && g.files[GIST_FILENAME];
-          if (file && file.content) {
-            const remote = JSON.parse(file.content);
-            const remoteTime = Number(remote.updatedAt) || 0, localTime = Number(state.updatedAt) || 0;
-            if (!silent && remoteTime <= localTime) {
-              setSyncUI('warn', '已保留本地记录');
-              showToast('云端不是更新版本，没有覆盖本地记录');
-              return false;
-            }
-            if (remoteTime > localTime) {
-              state = Object.assign(defaultState(), remote);
-              saveLocalOnly();
-              renderAll();
-              setActiveTab(state.activeTab || 'daily', true);
-            }
+          const remote = readCloudState(g);
+          const remoteTime = Number(remote.updatedAt) || 0, localTime = Number(state.updatedAt) || 0;
+          const base = currentSyncBase();
+          if (remoteTime < localTime || (remoteTime === localTime && (localTime > 0 || base) && !matchingPayload(state, remote))) {
+            setSyncUI('warn', '已保留本地记录');
+            if (!silent) showToast('云端不是更新版本，没有覆盖本地记录');
+            return false;
           }
+          if (remoteTime > localTime) {
+            const unsyncedLocal = !!localTime && (!base || base.localTime !== localTime);
+            if (unsyncedLocal && (silent || !confirm('本地可能有未同步记录。拉取会替换本地数据；建议先导出备份。仍要拉取？'))) {
+              announceConflict(silent); return false;
+            }
+            clearTimeout(syncTimer);
+            state = Object.assign(defaultState(), remote);
+            saveLocalOnly();
+            renderAll();
+            setActiveTab(state.activeTab || 'daily', true);
+          }
+          setSyncBase(g, remote, Number(state.updatedAt) || 0);
           cfg.lastSync = fmtNow();
           saveCfg();
           setSyncUI('ok', '云端已同步');
@@ -1353,14 +1382,28 @@
         if (!cfg.token || !cfg.gistId) return false;
         setSyncUI('syncing', '同步中...');
         try {
-          await ghFetch('/gists/' + cfg.gistId.trim(), {
+          const gistId = cfg.gistId;
+          const existing = await ghFetch('/gists/' + gistId.trim());
+          if (gistId !== cfg.gistId) return false;
+          const remote = readCloudState(existing), base = currentSyncBase();
+          const remoteTime = Number(remote.updatedAt) || 0, localTime = Number(state.updatedAt) || 0;
+          const knownVersion = base && base.version === remoteVersion(existing, remote);
+          const confirmable = !knownVersion && (remoteTime !== localTime || !matchingPayload(state, remote));
+          if (confirmable && (silent || !confirm('云端有未核对的记录。上传会替换云存档；建议先在拥有最新记录的设备导出备份。仍要上传？'))) {
+            announceConflict(silent); return false;
+          }
+          const snapshot = JSON.stringify(state, null, 2);
+          const updated = await ghFetch('/gists/' + gistId.trim(), {
             method: 'PATCH',
             body: JSON.stringify({
               files: {
-                [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) }
+                [GIST_FILENAME]: { content: snapshot }
               }
             })
           });
+          if (gistId !== cfg.gistId) return false;
+          const sent = JSON.parse(snapshot);
+          setSyncBase(updated, sent, Number(sent.updatedAt) || 0);
           cfg.lastSync = fmtNow();
           saveCfg();
           setSyncUI('ok', '云端已同步');
@@ -2149,21 +2192,12 @@
         try {
           const g = await findOrCreateGist();
           document.getElementById('ghGistInput').value = cfg.gistId;
-          const file = g.files && g.files[GIST_FILENAME];
-          if (file && file.content) {
-            const remote = JSON.parse(file.content);
-            if ((Number(remote.updatedAt) || 0) >= (Number(state.updatedAt) || 0)) {
-              state = Object.assign(defaultState(), remote);
-              saveLocalOnly();
-              renderAll();
-            } else {
-              await pushToCloud(true);
-            }
+          readCloudState(g);
+          if (await pullFromCloud(false)) {
+            showToast('云同步已连通');
+          } else {
+            setSyncUI('warn', '已连接 · 本地记录保留');
           }
-          cfg.lastSync = fmtNow();
-          saveCfg();
-          setSyncUI('ok', '云端已同步');
-          showToast('私有云同步已连通！');
         } catch (e) {
           setSyncUI('err', 'Token 无效');
           showToast('连接失败：请确认 Token 勾选了 gist 权限');
